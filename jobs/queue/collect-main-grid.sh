@@ -2,8 +2,9 @@
 # JOB-META class=medium est_hours=1.5 desc="Collect + encode the 3 main-grid conditions (p 0/0.05/0.15, medium kicks): 4 collector processes -> GPU encoder"
 #
 # Prepared by Claude Code on 2026-11-13; code at commit 90ce498 (this script is committed right after).
-# SUBMIT ONLY AFTER (a) evict-test-eval-pusht has ended (1 GPU per namespace) and (b) its pairs 50-99
-# replication picks medium too (decision 2026-11-13 "Kick-size decision data"); otherwise wait.
+# SUBMIT ONLY AFTER (a) evict-test-eval-pusht has ended (1 GPU per namespace), (b) its pairs 50-99
+# replication picks medium too (decision 2026-11-13 "Kick-size decision data"), and (c) ON HOLD until
+# Rohan reports the ~/private quota (Rohan, 2026-11-14). Otherwise wait.
 #
 # What: cvar/data/collect.py. Per condition p in {0, 0.05, 0.15} (medium kicks, physics off), the same
 # 4,000 episodes (paired across p): 1,500 expert replays, 1,500 replays with action noise sigma 0.2 x

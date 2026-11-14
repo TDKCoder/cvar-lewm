@@ -17,6 +17,12 @@ non-trivial change). Proposal source: `docs/proposal/proposal.tex`.
     runs the command from a frozen `/tmp/cvl-snap/<name>-<time>/` copy of the repo (git SHA in its
     `SNAPSHOT.txt`), so a later `remote.sh` sync can't change code under a running job. Check with `scripts/remote.sh --no-sync "tail -n 30 runs/_bg/<name>.log"`
     every few minutes, not in a tight loop.
+  - **Interrupting a foreground `remote.sh` does not stop the command in the worker** (a tool
+    timeout or a stopped task only ends the local ssh side). Wrap every foreground command in
+    `timeout`, inside and outside: `timeout 900 scripts/remote.sh "timeout 840 <cmd>"`. After any
+    interrupted or timed-out remote command, find and kill leftovers in the worker before going on
+    (`scripts/remote.sh --no-sync "ps -eo pid,etime,args | grep -v grep | grep <pattern>"`, then
+    `kill <pids>`); a leftover keeps running stale code and can write into `runs/`.
   - `scripts/worker.sh status | start`: the worker ends after 12 h. If `remote.sh` says it's
     missing, start it (free) and rerun.
   - `scripts/sync.sh pull "<run glob>"`: copies small result files (jsonl, logs, csv, figures; never

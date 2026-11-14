@@ -102,7 +102,9 @@ doesn't beat the mean cost, H3 still answers whether JEPA predictors capture dyn
 ## 7. Experiment grid
 
 Main grid (PushT): 3 heads x {mean, mean+std(beta=1), CVaR(alpha=0.25)} x p in {0, 0.05, 0.15}
-x 2 seeds x 100 episodes. Ablations on the flow head at p = 0.15: alpha in {0.1, 0.25, 0.5, 1},
+x 2 seeds x 100 episodes, S = 8 samples per candidate. The deterministic head (S = 1) gives identical
+plans under all three costs: it runs once and is reported in all three columns. Protocol (pairs 100-199,
+seed k = training seed and eval seed, pretrained-LeWM reference row): `docs/decisions.md` 2026-11-14. Ablations on the flow head at p = 0.15: alpha in {0.1, 0.25, 0.5, 1},
 S in {4, 8, 16}, Euler steps in {1, 2, 4, 8}. TwoRoom: 3 heads x {mean, CVaR} x slip on/off.
 The main grid runs with `randomize_physics` off. Secondary condition (physics noise): `randomize_physics`
 on at p in {0, 0.15}, flow and deterministic heads, {mean, CVaR(alpha=0.25)}.

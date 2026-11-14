@@ -3,6 +3,94 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-14: SU plan for weeks B-F (front-loaded; first training job is the checkpoint)
+
+- `results/phase0/su_plan.md` (`cvar/eval/su_plan.py`, from the A30 timings and the kick-check logs).
+  10 SU per week, no carry-over, 12 h per job, everything off-peak (0.5 SU per GPU-h), x1.25 buffer.
+  Expected / pessimistic SU (pessimistic = 2 plan calls in every episode and training 2x the estimate):
+
+  | week | what | SU expected | pessimistic |
+  |---|---|---|---|
+  | A (expires Mon Nov 16) | eviction test; pretrained reference row | 0.4 | 0.6 |
+  | B | collect main grid; train 3 heads x 3 p x seeds 0 and 1 (18 runs) | 8.4 | 16.5 |
+  | C | main grid, both seeds (S = 8) | 7.1 | 10.1 |
+  | D | ablations (flow, p = 0.15); randomize_physics collect + train; H3 on CPU | 8.4 | 13.4 |
+  | E | randomize_physics eval; TwoRoom collect + train | 7.5 | 13.6 |
+  | F | TwoRoom eval | 3.3 | 4.7 |
+
+  B-F: 34.7 SU expected, 58.3 pessimistic, of 50.
+- Front-loaded because unused SU expire weekly. Training dominates and is **not measured**: 0.68 GPU-h
+  per run (0.75 flow) is extrapolated from get_cost inference timings (3 x forward per window, 100
+  epochs). The first training job times it, and the real flow head's get_cost. Rule: if training costs
+  more than ~1.3x the estimate, seed 1 training moves to C, and the cut list applies from the top
+  (TwoRoom first, then randomize_physics, then the beta sweep, then the S ablation).
+- Per (head, cost) run at S = 8: deterministic 0.31 GPU-h, mixture 1.51, flow 2.06 (flow P = 1.4 S with
+  the velocity MLP at 0.1 of a trunk pass, entry below). The main grid at S = 8 is 7.0 SU (10.0
+  pessimistic). TwoRoom uses PushT numbers as a proxy.
+
+## 2026-11-14: Main-grid eval protocol (pairs, seeds, CIs); pretrained-LeWM reference row
+
+- **Pairs:** our seed-0 pairs **100-199** (`expert_eval_states.npz`, set `ours`), the same 100 in every
+  cell. They are held out from every Phase 0 decision: pairs 0-49 chose the kick size and 50-99
+  replicate that choice. Every eval pair's dataset episode is excluded from the training data. Start and goal frames are
+  rendered from the stored states (as in the kick check).
+- **"2 seeds"** = seed k in {0, 1}. Seed k means (a) every trained head's **training seed** k (init and
+  data order), and (b) **eval seed** k, the base seed of the per-pair kick seeds
+  (`kick_seed(k, pair_uid)`) and of the CEM seeds (`plan_seed(k, pair_uid, call)`). Within a seed,
+  every head, cost and p sees the same kick draws and CEM noise for a pair (paired comparisons; kicks
+  at p = 0.05 are a subset of those at p = 0.15). Across seeds both the model and the noise change.
+  Each cell = 2 x 100 = 200 episodes. The pretrained LeWM has one set of weights, so its 2 seeds are
+  eval seeds only.
+- **Main grid S = 8** (Rohan, 2026-11-14): at S = 4, CVaR_0.25 is the max of 4 samples
+  (ceil(0.25 x 4) = 1); at S = 8 it is the mean of the 2 largest. The S ablation (4, 16) runs at p = 0.15.
+- **Deterministic head (S = 1):** mean, mean+std and CVaR give identical plans (one sample: std 0,
+  CVaR = mean), so it **runs once** and the same episodes are reported in all three cost columns
+  (Rohan, 2026-11-14), marked as such in the tables. Same for the pretrained reference row.
+- **Planner:** upstream's CEM settings and 25-step replan (entry 2026-11-13), CRN as in the kick check.
+- **CIs (proposed; changes spec section 5's resampling unit, so it needs your OK before the spec
+  changes):** the 2 episodes of a pair (seeds 0, 1) share a start and goal, so they are not
+  independent. The bootstrap resamples **pairs** (100 clusters, both seeds of a pair together; 10,000
+  resamples, fixed seed). Paired differences (CVaR - mean, flow - deterministic, p0 - p0.15) are
+  bootstrapped the same way. Per-seed rates are reported next to the pooled cell. Wilson intervals stay
+  as a cross-check.
+- **Kick-check pairs 0-99 can't serve as the pretrained reference row:** (1) they are on different
+  pairs from the main grid, so the row wouldn't be paired with the heads; (2) they have one eval
+  seed, not 2; (3) pairs 0-49 picked the kick size by a rule on this very model's drop at p = 0.15,
+  so a reference row on them is selected to show a drop. They stay reported as the kick-check result.
+  The row is a separate job instead: `jobs/queue/ref-pretrained-pusht.sh`
+  (`closed_loop.py --phase reference`, 600 episodes, ~0.24 SU off-peak), queued for this weekend's
+  expiring SU, after the eviction test (1 GPU at a time).
+
+## 2026-11-14: Predictor heads share one trunk; flow = small velocity MLP on the trunk output (MAR-style)
+
+- **Design (Rohan, 2026-11-14; before any head code).** All three heads use the same trunk architecture,
+  LeWM's predictor: `action_encoder` + `ARPredictor`, 6 AdaLN-zero blocks, dim 192, history 3. The
+  trunk maps `(z_{t-2:t}, a_t)` to `h_t` (192-d). The heads differ only in the output head on `h_t`:
+  - **deterministic:** one linear readout `W h_t + b` -> `z_{t+1}` (192 x 192 + 192 = 37,056 params);
+  - **mixture:** K linear readouts + mixture weights `softmax(W_pi h_t)`, trained winner-take-all with
+    the small all-heads term and a weight classifier (spec section 3);
+  - **flow:** a small velocity MLP `v(z^tau, tau; h_t)` conditioned on `h_t`, as in MAR's diffusion
+    head: residual MLP blocks with AdaLN from `h_t` + a tau embedding. Sampling: `z^0 = eps`, then
+    n_euler steps `z <- z + v / n_euler`. **Euler steps rerun only the MLP**; the trunk runs once per
+    sample and rollout step.
+- **Parameter counts within 10%** (measured by a unit test once the code exists). Trunk = 10,791,360
+  (ARPredictor) + 156,206 (action_encoder) = 10,947,566 (`results/phase0/pretrained_cpu.json`).
+  Planned totals: deterministic 10,984,622; mixture at K = 8: + 8 x 37,056 + 1,544 = 11,245,558 (+2.4%);
+  flow with a width-192, 3-block MLP (input, h and tau embeddings + 3 x 185,280 + final AdaLN layer
+  = 827,520) = 11,775,086 (+7.2%), about the size of upstream's MLP readout `pred_proj` (792,768). The
+  flow MLP must stay under 1,135,518 params for the 10% bound.
+- **Cost model for planning:** P (trunk-pass equivalents per candidate) = 1 (deterministic), S (mixture),
+  S (1 + 0.1 n_euler) for flow, assuming one MLP pass costs 10% of a trunk pass (`su_plan.py --mlp-frac`).
+  Re-time with the real head on the GPU (the first training job) and rerun `su_plan.py`.
+- **Open (Rohan to decide before head code):** (1) K for the mixture (8 proposed, so S = 8 can cover
+  every component); (2) trunk init: from the pretrained predictor weights or from scratch, the same
+  for all three heads; (3) one head per p condition (18 runs for 3 heads x 3 p x 2 seeds) or one per
+  head trained on the three conditions pooled (6 runs). At a fixed number of epochs per window,
+  (3) costs the same either way.
+- Effect on proposal: none in substance. The proposal says "matched parameter counts" and doesn't fix the
+  architecture. The deterministic baseline uses a linear readout instead of upstream's MLP `pred_proj`;
+  the pretrained LeWM (with `pred_proj`) stays as the reference row.
+
 ## 2026-11-13: Main grid keeps upstream's replan interval (every 25 env steps)
 
 - Rohan's decision. Horizon 5 = receding horizon 5 blocks x action_block 5, so the planner replans
