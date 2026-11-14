@@ -3,6 +3,25 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-13: Kick size = medium (5-20 px, +-10 deg), by the confirmed rule on pairs 0-49
+
+- Closed-loop check, `smoke-eval-pusht` (A30), pretrained LeWM, our seed-0 pairs 0-49, paired seeds
+  (`results/phase0/kickcheck/summary.md`; report-results verifier PASS; independent recomputation:
+  rates exact, Wilson bounds within 1e-9):
+
+  | condition | success [95% Wilson] | paired drop vs p0 [95% CI over pairs] |
+  |---|---|---|
+  | p0 | 0.88 [0.76, 0.94] | - |
+  | p0.15 medium | 0.56 [0.42, 0.69] | +0.32 [+0.18, +0.48] |
+  | p0.15 large | 0.28 [0.18, 0.42] | +0.60 [+0.46, +0.74] |
+
+- Rule: medium qualifies (drop 0.32 >= 0.10, CI excludes 0, success 0.56 >= 0.30); large fails only
+  the floor (0.28 < 0.30). **Medium is the kick size for data collection**, subject to the pairs
+  50-99 replication (entry above): if the rule picks differently there, flag and wait.
+- Also measured: planner CRN held exactly on the GPU (first-plan actions identical across all 5
+  conditions for all 50 pairs; the pair-0 repeat was identical); realized kicks at p0.15 medium:
+  0.158 fired / 0.122 full-size per step (77% of fired land at full size, closed loop).
+
 ## 2026-11-13: Kick-size decision data: pairs 0-49 decide; pairs 50-99 are a replication only
 
 - The kick-size rule (entry "Kick ranges", confirmed earlier today) is applied to **our seed-0 pairs

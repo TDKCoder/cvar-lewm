@@ -4,6 +4,58 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-11-13: GPU smoke job (smoke-eval-pusht): timings, upstream eval, closed-loop kick check
+
+**Question / hypothesis:** infrastructure, not H1-H3: (a) what planning and encoding cost on the GPU;
+(b) does the pretrained LeWM reproduce on PushT through our eval path; (c) which kick size the
+confirmed rule picks (decisions.md: "Kick size = medium").
+
+**Setup:** pretrained LeWM, upstream eval config (CEM 300 x 30, top 30, horizon 5, replan every 25
+env steps, 50-step budget). Upstream eval: upstream's seed-42 pairs 0-9, p = 0, dataset frames.
+Kick check: our seed-0 pairs 0-49 x {p0, p0.05/p0.15 x medium/large}, rendered frames, kick + CEM
+seeds identical per pair across conditions. Code at `35caf5b`. Job `jobs/submitted/smoke-eval-pusht.sh`.
+GPU: NVIDIA A30 (driver 580.126.20, CUDA 12.8), 4 CPUs. Script runtime 12.8 min (18:46:34 to
+18:59:24, peak); actual SU from the Dashboard: pending (Rohan).
+
+**Commands:**
+```
+scripts/sync.sh pull "phase0-gpu-eval-pusht"
+.venv-analysis/bin/python cvar/eval/kick_check_report.py runs/phase0-gpu-eval-pusht/kickcheck --out results/phase0/kickcheck
+.venv-analysis/bin/python .claude/skills/report-results/scripts/aggregate.py "runs/phase0-gpu-eval-pusht/kickcheck" --out results/phase0/gpu-kickcheck
+.venv-analysis/bin/python .claude/skills/report-results/scripts/verify_summary.py "runs/phase0-gpu-eval-pusht/kickcheck" results/phase0/gpu-kickcheck/summary.csv
+(same two for upstream -> results/phase0/gpu-upstream)
+```
+
+**Results** (verifier: PASS for both phases; kick-check stats also recomputed independently):
+
+| cell | n | success [95% Wilson] | paired drop vs p0 [95% CI] | kicks/step fired ; full | plan time (s) |
+|---|---|---|---|---|---|
+| upstream pairs, p0 | 10 | 1.00 [0.72, 1.00] | - | - | 1.21 |
+| ours, p0 | 50 | 0.88 [0.76, 0.94] | - | 0 ; 0 | 1.21 |
+| ours, p0.05 medium | 50 | 0.76 [0.63, 0.86] | +0.12 [+0.02, +0.22] | 0.054 ; 0.038 | |
+| ours, p0.15 medium | 50 | 0.56 [0.42, 0.69] | +0.32 [+0.18, +0.48] | 0.158 ; 0.122 | |
+| ours, p0.05 large | 50 | 0.60 [0.46, 0.72] | +0.28 [+0.14, +0.42] | 0.050 ; 0.035 | |
+| ours, p0.15 large | 50 | 0.28 [0.18, 0.42] | +0.60 [+0.46, +0.74] | 0.156 ; 0.116 | |
+
+Timings (`results/phase0/gpu_timing.json`): get_cost median 0.041 / 0.116 / 0.213 / 0.413 s at
+N = 300 / 1200 / 2400 / 4800 (fit 0.0161 + 0.0248 N/300 s; peak memory 0.10-0.46 GB); plan call 1.21 s
+median (371 calls); encoder 1,883 frames/s (batch 256); collect+encode in one process 328 steps/s
+(env + render 406 steps/s, encode 1,738 frames/s in the loop; on-device preprocessing identical to
+eval.py's, max |emb diff| 0.0); 4 collector processes 1,345 steps/s; fp16 rounding MSE / consecutive-
+step MSE = 1.4e-6 over 4,000 steps (max round error 0.0019, max |z| 4.24). Venv cold build 185 s.
+Planner CRN on GPU: first-plan actions identical across all 5 conditions for all 50 pairs; repeat
+identical.
+
+**Verdict:** (a) planning is 20x faster than the 4-CPU worker (1.21 vs 23.9 s per plan call);
+(b) upstream pairs 10/10; (c) the rule picks **medium** (large fails the 30% floor), pending the
+50-99 replication.
+
+**Caveats:** n = 10 upstream episodes; rendered frames on our pairs (p0 0.88 vs 1.00 on upstream
+pairs is a different pair set, not a like-for-like comparison); one GPU model.
+
+**Next:** eviction test (also the 50-99 replication); then collect + encode the 3 main-grid
+conditions with medium kicks (GPU vs CPU: Rohan picks).
+
 ## 2026-11-13: Phase 0 (week A): infrastructure, pretrained LeWM on CPU, stochastic PushT spread
 
 **Question / hypothesis:** none of H1-H3 yet. Phase 0 checks that the pieces work and sets the

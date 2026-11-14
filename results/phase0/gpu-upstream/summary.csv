@@ -1,0 +1,2 @@
+env,p,kick,head,cost,alpha,beta,S,n_euler,n,n_seeds,successes,success_rate,success_lo,success_hi,failure_rate,worst10_k,worst10_cost,worst10_lo,worst10_hi,mean_final_cost,plan_time_mean,n_steps,kicks_fired,kicks_full,fired_rate,full_rate,full_rate_lo,full_rate_hi
+pusht,0,,lewm-pretrained,mean,,,,,10,1,10,1,1,1,0,1,52.66479874,16.08455658,52.66479874,18.36311226,1.253197567,258,0,0,0,0,0,0

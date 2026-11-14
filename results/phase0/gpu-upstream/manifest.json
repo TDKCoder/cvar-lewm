@@ -1,0 +1,23 @@
+{
+  "created": "2026-11-13T19:15:52-0800",
+  "args": {
+    "patterns": [
+      "runs/phase0-gpu-eval-pusht/upstream"
+    ],
+    "out": "results/phase0/gpu-upstream",
+    "by_seed": false,
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/phase0-gpu-eval-pusht/upstream/episodes.jsonl",
+      "episodes": 10,
+      "sha256": "0a7e9844c85715b5c637cfc760edade94f6948e5a57d79b1ff3f0eed8c76b424"
+    }
+  ],
+  "total_episodes": 10,
+  "cells": 1
+}

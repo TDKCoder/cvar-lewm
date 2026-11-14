@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=1.0 desc="Eviction test: kick check on our pairs 50-99 (250 ep); Rohan deletes the pod mid-run, then resubmits"
+# JOB-META class=medium est_hours=1.0 desc="Eviction test: kick check on our pairs 50-99 (250 ep, replication); Rohan deletes the pod mid-run, then resubmits"
 #
 # Prepared by Claude Code on 2026-11-13; code at commit 331b09c (this script is committed right after).
 # Purpose: test the real eviction path before the first multi-hour GPU job (docs/EXPERIMENTS.md,
@@ -7,23 +7,29 @@
 # our seed-0 pairs 50-99 (extra paired data; reported separately from pairs 0-49 unless Rohan says pool).
 #
 # Procedure:
+#   0. Only after smoke-eval-pusht has ended (the namespace allows 1 GPU at a time). [It ended 2026-11-13.]
 #   1. Rohan submits:  scripts/submit_job.sh jobs/queue/evict-test-eval-pusht.sh
 #   2. Claude watches runs/phase0-evict-test/kickcheck/episodes.jsonl from the worker; once >= 10
-#      episodes are logged, Rohan deletes the pod:  kubectl delete pod cvl-evict-test-eval-pusht
+#      episodes are logged, Rohan deletes the pod (kubectl needs a login shell):
+#        ssh dsmlp 'bash -lc "kubectl delete pod cvl-evict-test-eval-pusht"'
 #   3. Pass if env.txt shows "pid1: ...tini..." with this script as pid 1's child (ppid=1),
 #      "SIGTERM: forwarding", "phase kickcheck exit 75", "interrupted"; log.txt shows
-#      "[resilience] SIGTERM received" and "stopping between episodes".
+#      "[resilience] SIGTERM received" and "stopping between episodes (N s after SIGTERM)".
+#      Margin: "phase kickcheck exit 75 (X s after SIGTERM)" must be well under the grace period
+#      (30 s unless the pod spec sets more); report X.
 #   4. git mv jobs/submitted/evict-test-eval-pusht.sh jobs/queue/ ; Rohan resubmits. Pass if the run
 #      logs "N already logged", finishes the rest, and report-results' duplicate check passes.
 # CPU smoke test:  SMOKE=1 bash jobs/queue/evict-test-eval-pusht.sh   (worker pod, CEM 30x3, pairs 50-51)
 #                  -> exit 0; 10 episodes; drift exact on CPU; env.txt has the pid1/self lines; 51/51 pytest.
 #                  The SIGTERM/resume path is the same code as smoke-eval-pusht's (tested there).
 #
-# SU estimate (medium: 1 SU/GPU-h peak, 0.5 off-peak 1 AM-4 PM Pacific); ASSUMED 2 s per GPU plan
-# call (unmeasured until smoke-eval-pusht reports; CPU: 23.9 s):
-#   250 episodes x <= 2 plan calls x 2 s = 16.7 min; env + render 0.4 min; model load 0.3 min;
-#   per pod: venv cold build ~2.5 min + pod start ~2 min, and there are 2 pods (kill + resubmit) = 9 min
-#   total ~26.4 min x 1.25 = 33 min ~ 0.55 h over both submissions -> ~0.6 SU peak / ~0.3 off-peak
+# SU estimate (medium: 1 SU/GPU-h peak, 0.5 off-peak 1 AM-4 PM Pacific), from smoke-eval-pusht on an
+# A30 (results/phase0/gpu_timing.json, runs/phase0-gpu-eval-pusht): plan call 1.21 s median; kick
+# check 250 episodes took 8.3 min of episode wall time (1.48 plan calls per episode on average);
+# venv cold build 185 s; that job's script ran 12.8 min in all.
+#   250 episodes ~8.3 min (+ ~0.5 min model loads / renders over 2 pods)
+#   2 pods (killed + resubmitted) x (venv 3.1 min + ~1.5 min pod start, unmeasured) = 9.2 min
+#   total ~18 min x 1.25 = 22.5 min ~ 0.38 h over both submissions -> ~0.4 SU peak / ~0.2 off-peak
 #   expected; est_hours 1.0 per submission in JOB-META for headroom (billing is for time used).
 #
 # The GPU pod runs the copy inside a code snapshot (cvl-snapshots/<name>/jobs/submitted/).
@@ -78,7 +84,8 @@ fi
 # bash does not pass SIGTERM to a foreground child: forward it, so python's InterruptGuard stops
 # cleanly between episodes (exit 75) within the 600 s eviction grace period.
 child=""
-trap 'echo "=== $(date -Is) SIGTERM: forwarding to pid ${child:-none}" >> "$RUN_DIR/env.txt"; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true' TERM
+term_at=""   # epoch seconds when the job script got TERM; the phase exit logs the margin vs the grace period
+trap 'term_at=${term_at:-$(date +%s.%N)}; echo "=== $(date -Is) SIGTERM: forwarding to pid ${child:-none}" >> "$RUN_DIR/env.txt"; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true' TERM
 
 failed=()
 run_phase() {
@@ -93,7 +100,9 @@ run_phase() {
   while kill -0 "$child" 2>/dev/null; do wait "$child"; rc=$?; done   # wait returned early on a trapped TERM
   set -e
   child=""
-  echo "=== $(date -Is) phase $name exit $rc" | tee -a "$RUN_DIR/log.txt" "$RUN_DIR/env.txt"
+  local after=""
+  [ -n "$term_at" ] && after=" ($(awk -v a="$term_at" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}') s after SIGTERM)"
+  echo "=== $(date -Is) phase $name exit $rc$after" | tee -a "$RUN_DIR/log.txt" "$RUN_DIR/env.txt"
   if [ "$rc" = 75 ] || [ "$rc" = 143 ]; then
     echo "=== interrupted in phase $name; resubmit to resume" | tee -a "$RUN_DIR/env.txt"
     exit 75

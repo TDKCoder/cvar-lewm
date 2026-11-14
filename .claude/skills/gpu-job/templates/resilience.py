@@ -217,11 +217,17 @@ class InterruptGuard:
         self._sigterm = False
         self._last_poll = 0.0
         self._warned = False
+        self.sigterm_at: Optional[float] = None
         signal.signal(signal.SIGTERM, self._on_sigterm)
 
     def _on_sigterm(self, signum, frame) -> None:
         print("[resilience] SIGTERM received; will checkpoint and exit", flush=True)
+        if self.sigterm_at is None:
+            self.sigterm_at = time.monotonic()
         self._sigterm = True
+
+    def seconds_since_sigterm(self) -> Optional[float]:
+        return None if self.sigterm_at is None else time.monotonic() - self.sigterm_at
 
     def should_stop(self) -> bool:
         if self._sigterm:

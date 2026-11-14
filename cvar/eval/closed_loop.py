@@ -311,7 +311,9 @@ def main(argv=None) -> int:
               f"kicks {rec['kicks_fired']}/{rec['kicks_full']} plans {rec['plan_calls']} "
               f"{rec['env_steps_between_replans']} plan {rec['plan_time_s']:.2f}s", flush=True)
         if guard.should_stop():
-            print("[resilience] stopping between episodes; rerun resumes", flush=True)
+            dt = guard.seconds_since_sigterm()
+            print("[resilience] stopping between episodes; rerun resumes"
+                  + (f" ({dt:.1f} s after SIGTERM)" if dt is not None else " (termination warning)"), flush=True)
             return 75
     if args.phase == "kickcheck" and not (run / "drift.json").exists():
         worlds["p0"].set_policy(policy)

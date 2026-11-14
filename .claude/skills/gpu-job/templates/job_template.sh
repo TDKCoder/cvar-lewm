@@ -46,7 +46,8 @@ python -c 'import torch; assert torch.cuda.is_available(), "CUDA not available i
 # TERM to it, and wait for its real exit code. tee ignores TERM so the log pipe survives a group-wide
 # TERM (otherwise python dies on a broken pipe with exit 1). Tested in jobs/queue/smoke-eval-pusht.sh.
 child=""
-trap 'echo "=== $(date -Is) SIGTERM: forwarding to pid ${child:-none}" >> "$RUN_DIR/env.txt"; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true' TERM
+term_at=""   # epoch seconds when the job script got TERM; the phase exit logs the margin vs the grace period
+trap 'term_at=${term_at:-$(date +%s.%N)}; echo "=== $(date -Is) SIGTERM: forwarding to pid ${child:-none}" >> "$RUN_DIR/env.txt"; [ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true' TERM
 
 # Main command. --resume auto must make a rerun continue where it stopped.
 set +e
@@ -60,6 +61,7 @@ wait "$child"; rc=$?
 while kill -0 "$child" 2>/dev/null; do wait "$child"; rc=$?; done
 set -e
 
-echo "=== $(date -Is) done, exit $rc" >> "$RUN_DIR/env.txt"
+after=""; [ -n "$term_at" ] && after=", $(awk -v a="$term_at" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}') s after SIGTERM"
+echo "=== $(date -Is) done, exit $rc$after" >> "$RUN_DIR/env.txt"
 [ "$rc" = 143 ] && rc=75   # killed by TERM before its handler ran: still resumable
 exit "$rc"
