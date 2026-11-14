@@ -3,6 +3,18 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-13: Kick-size decision data: pairs 0-49 decide; pairs 50-99 are a replication only
+
+- The kick-size rule (entry "Kick ranges", confirmed earlier today) is applied to **our seed-0 pairs
+  0-49 from `smoke-eval-pusht`**, as designed before that job ran.
+- Pairs 50-99 from the eviction test (`evict-test-eval-pusht`) are a **replication**: reported
+  separately, **never pooled** with 0-49 for this decision. If the rule applied to 50-99 alone would
+  pick a different kick size, Claude flags it and waits for Rohan before any data collection.
+- Timing, for the record: Rohan asked for this entry before any smoke-job result was read, but the
+  request arrived after Claude had already pulled and read the 0-49 results. The 0-49 analysis
+  itself (rule, conditions, pairs) was fixed before the job ran; this entry adds only the 50-99
+  policy, which is fixed before any 50-99 data exists.
+
 ## 2026-11-13: GPU pod command execs the job script (Rohan's change to the submit script)
 
 - The batch pod's command is now `bash -c "mkdir -p <root>/jobs/logs && exec bash <job> > <log> 2>&1"`
