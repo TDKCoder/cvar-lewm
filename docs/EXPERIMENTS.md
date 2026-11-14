@@ -47,8 +47,8 @@ Planner CRN on GPU: first-plan actions identical across all 5 conditions for all
 identical.
 
 **Verdict:** (a) planning is 20x faster than the 4-CPU worker (1.21 vs 23.9 s per plan call);
-(b) upstream pairs 10/10; (c) the rule picks **medium** (large fails the 30% floor), pending the
-50-99 replication.
+(b) upstream pairs 10/10; (c) the rule picks **medium**, the smallest kick size that qualifies
+(confirmed by Rohan), pending the 50-99 replication.
 
 **Caveats:** n = 10 upstream episodes; rendered frames on our pairs (p0 0.88 vs 1.00 on upstream
 pairs is a different pair set, not a like-for-like comparison); one GPU model.

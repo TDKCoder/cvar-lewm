@@ -3,6 +3,13 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-13: Main grid keeps upstream's replan interval (every 25 env steps)
+
+- Rohan's decision. Horizon 5 = receding horizon 5 blocks x action_block 5, so the planner replans
+  only when its 25-step buffer is empty: at most 2 plan calls in the 50-step budget (measured 1.48 per
+  episode in the kick check, since successful episodes end early). Same for every head and cost, so
+  the comparison with upstream LeWM stays like for like. Not tuned for the stochastic env.
+
 ## 2026-11-13: Kick size = medium (5-20 px, +-10 deg), by the confirmed rule on pairs 0-49
 
 - Closed-loop check, `smoke-eval-pusht` (A30), pretrained LeWM, our seed-0 pairs 0-49, paired seeds
@@ -15,9 +22,11 @@ whether it changes anything promised in the proposal.
   | p0.15 medium | 0.56 [0.42, 0.69] | +0.32 [+0.18, +0.48] |
   | p0.15 large | 0.28 [0.18, 0.42] | +0.60 [+0.46, +0.74] |
 
-- Rule: medium qualifies (drop 0.32 >= 0.10, CI excludes 0, success 0.56 >= 0.30); large fails only
-  the floor (0.28 < 0.30). **Medium is the kick size for data collection**, subject to the pairs
-  50-99 replication (entry above): if the rule picks differently there, flag and wait.
+- Rule: **medium wins as the smallest kick size that qualifies** (drop 0.32 >= 0.10, CI excludes 0,
+  success 0.56 >= 0.30), so large is not considered further (for the record, it would have failed
+  the floor: 0.28 < 0.30). **Medium is the kick size for data collection** (confirmed by Rohan
+  2026-11-13 after rechecking the Wilson intervals and drops), subject to the pairs 50-99
+  replication (entry below): if the rule picks differently there, flag and wait.
 - Also measured: planner CRN held exactly on the GPU (first-plan actions identical across all 5
   conditions for all 50 pairs; the pair-0 repeat was identical); realized kicks at p0.15 medium:
   0.158 fired / 0.122 full-size per step (77% of fired land at full size, closed loop).
@@ -149,6 +158,13 @@ whether it changes anything promised in the proposal.
   wait until Rohan confirms `~/private` space. (3) The block-8 smoke job also times collect-and-encode
   in one GPU pass (env on CPU, frames batched to the encoder on the GPU); Rohan picks GPU vs the free
   CPU path (9.8 h for 3 conditions) from those numbers.
+- **Collect + encode on the GPU (Rohan, 2026-11-13, after the smoke job):** one resumable job
+  (`jobs/queue/collect-main-grid.sh`, `cvar/data/collect.py`) for the 3 main-grid conditions with
+  medium kicks: CVL_NCPU collector processes (env + 224 px render) feed the GPU encoder, not the
+  single-process loop (328 steps/s). Expected 0.49-0.75 h -> ~0.25-0.38 SU off-peak; ~1.31 GB on
+  `~/private`. Submitted only after the eviction test and its 50-99 replication.
+  Replay noise is sigma = 0.2 x the expert action std on all of the noisy half (one level, as planned);
+  frames are kept for every 5th episode (20%) as one zlib stream per episode.
 - **Latent dtype: stored as float16, computed in float32.** The encoder runs in fp32 (no autocast, on
   CPU or GPU), the result is cast to fp16 once on write, and heads upcast to fp32 on load. fp16 keeps
   11 significant bits (relative rounding error <= 2^-11 ≈ 4.9e-4, max 65,504), so a latent of size
