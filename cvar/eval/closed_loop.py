@@ -2,6 +2,7 @@
 
     python -m cvar.eval.closed_loop --phase upstream  --run-dir R [--pairs 10]  [--device cuda] [--smoke]
     python -m cvar.eval.closed_loop --phase kickcheck --run-dir R [--pairs 50]  [--device cuda] [--smoke]
+    python -m cvar.eval.closed_loop --phase reference --run-dir R [--seeds 0 1] [--device cuda] [--smoke]
 
 Faithful to eval.py (codebase-map section 3) except where marked DEVIATION:
   - upstream's own swm.World._evaluate_from_dataset runs each episode (reset, the _set_state /
@@ -30,6 +31,12 @@ resilience.EpisodeLog; a rerun skips finished (condition, pair) keys):
              pair 0 at p = 0 rerun once (identical actions expected on CPU; reported, not
              enforced, on GPU) and, per pair, agreement of the first plan's 25 actions across
              conditions (made from identical observations with identical seeds).
+  reference: the pretrained-LeWM reference row of the main grid, on the main-grid protocol
+             (MAIN_GRID below, decision 2026-11-14 "Main-grid eval protocol"): our seed-0 pairs
+             [100, 200), conditions p0 / p0.05-medium / p0.15-medium, eval seeds 0 and 1. Eval seed k
+             is the base seed of both the kick seeds and the CEM seeds, so the two seeds see different
+             kicks and CEM noise; within a seed every condition (and later every head and cost) sees
+             the same ones. Log key (condition, seed, pair).
 """
 from __future__ import annotations
 
@@ -52,6 +59,10 @@ KICK_SIZES = {"medium": ((5.0, 20.0), 10.0), "large": ((10.0, 40.0), 20.0)}  # =
 KICKCHECK_CONDITIONS = [("p0", 0.0, None), ("p0.05-medium", 0.05, "medium"), ("p0.15-medium", 0.15, "medium"),
                         ("p0.05-large", 0.05, "large"), ("p0.15-large", 0.15, "large")]
 SMOKE_CEM = dict(num_samples=30, n_steps=3, topk=10)
+# Main-grid eval protocol (decision 2026-11-14): pairs 100-199 of our seed-0 set (held out from the kick-size
+# decision, which used 0-49 and its replication 50-99; every eval pair's episode is excluded from training).
+MAIN_GRID = dict(pair_set="ours", offset=100, n=100, seeds=(0, 1),
+                 conditions=KICKCHECK_CONDITIONS[:3])  # p0, p0.05-medium, p0.15-medium
 
 
 def store() -> Path:
@@ -225,10 +236,11 @@ def run_episode(world, policy, solver, model, pair: Pair, kseed: int, ecfg: dict
 
 # ----------------------------------------------------------------------------- phases
 
-def base_record(pair: Pair, cond: str, p: float, kick: str | None, args, kseed: int, ecfg: dict) -> dict:
+def base_record(pair: Pair, cond: str, p: float, kick: str | None, args, kseed: int, ecfg: dict,
+                seed: int | None = None) -> dict:
     return {"env": "pusht", "phase": args.phase, "condition": cond, "p": p, "kick": kick,
             "head": "lewm-pretrained", "cost": "mean", "alpha": None, "beta": None, "S": None, "n_euler": None,
-            "seed": args.base_seed, "episode": pair.idx, "pair_set": pair.set, "pair": pair.idx,
+            "seed": args.base_seed if seed is None else seed, "episode": pair.idx, "pair_set": pair.set, "pair": pair.idx,
             "pair_uid": pair.uid, "dataset_episode": pair.episode, "start_step": pair.start,
             "frames": pair.frame_source, "kick_seed": kseed, "device": args.device, "smoke": args.smoke,
             "cem": ecfg["cem"], "plan_config": ecfg["plan_config"], "eval_budget": ecfg["eval_budget"]}
@@ -269,45 +281,56 @@ def main(argv=None) -> int:
     from cvar.utils.resilience import EpisodeLog, InterruptGuard
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["upstream", "kickcheck"], required=True)
+    ap.add_argument("--phase", choices=["upstream", "kickcheck", "reference"], required=True)
     ap.add_argument("--run-dir", required=True)
-    ap.add_argument("--pairs", type=int, default=None, help="default 10 (upstream) / 50 (kickcheck)")
-    ap.add_argument("--pair-offset", type=int, default=0, help="run pairs [offset, offset + pairs) of the set")
+    ap.add_argument("--pairs", type=int, default=None, help="default 10 (upstream) / 50 (kickcheck) / 100 (reference)")
+    ap.add_argument("--pair-offset", type=int, default=None,
+                    help="run pairs [offset, offset + pairs) of the set; default 0 (100 for reference)")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    ap.add_argument("--base-seed", type=int, default=0)
+    ap.add_argument("--base-seed", type=int, default=0, help="upstream / kickcheck")
+    ap.add_argument("--seeds", type=int, nargs="+", default=None, help="reference: eval seeds (default 0 1)")
     ap.add_argument("--resume", default="auto", choices=["auto"], help="always resumes from episodes.jsonl")
     ap.add_argument("--smoke", action="store_true", help=f"2 pairs, CEM {SMOKE_CEM}")
     args = ap.parse_args(argv)
     if "CVL_NCPU" in os.environ:
         torch.set_num_threads(int(os.environ["CVL_NCPU"]))
-    n = 2 if args.smoke else (args.pairs or (10 if args.phase == "upstream" else 50))
+    ref = args.phase == "reference"
+    n = 2 if args.smoke else (args.pairs or {"upstream": 10, "kickcheck": 50, "reference": MAIN_GRID["n"]}[args.phase])
+    if args.pair_offset is None:
+        args.pair_offset = MAIN_GRID["offset"] if ref else 0
+    seeds = (args.seeds or list(MAIN_GRID["seeds"])) if ref else [args.base_seed]
     ecfg = eval_config(args.smoke)
     run = Path(args.run_dir) / args.phase
     run.mkdir(parents=True, exist_ok=True)
-    log = EpisodeLog(run / "episodes.jsonl", key=("condition", "pair"))
+    log = EpisodeLog(run / "episodes.jsonl", key=("condition", "seed", "pair") if ref else ("condition", "pair"))
     guard = InterruptGuard()
 
     if args.phase == "upstream":
         pairs, conds = load_pairs("upstream", n, "dataset", args.pair_offset), [("p0", 0.0, None)]
-    else:
+    elif args.phase == "kickcheck":
         pairs, conds = load_pairs("ours", n, "render", args.pair_offset), KICKCHECK_CONDITIONS
-    todo = [(pr, c) for pr in pairs for c in conds if (c[0], pr.idx) not in log.done]
-    print(f"[{args.phase}] {len(pairs)} pairs (from {args.pair_offset}) x {len(conds)} conditions; {len(todo)} episodes to run "
-          f"({len(log.done)} already logged); device {args.device}; cem {ecfg['cem']}", flush=True)
+    else:
+        pairs, conds = load_pairs(MAIN_GRID["pair_set"], n, "render", args.pair_offset), MAIN_GRID["conditions"]
+    # seed-major, then pair-major with conditions innermost, so a partial run stays paired across conditions
+    todo = [(sd, pr, c) for sd in seeds for pr in pairs for c in conds
+            if ((c[0], sd, pr.idx) if ref else (c[0], pr.idx)) not in log.done]
+    print(f"[{args.phase}] {len(pairs)} pairs (from {args.pair_offset}) x {len(conds)} conditions x seeds {seeds}; "
+          f"{len(todo)} episodes to run ({len(log.done)} already logged); device {args.device}; cem {ecfg['cem']}", flush=True)
     model, solver, policy = build_policy(args.device, ecfg, args.base_seed)
     worlds = {}
     for name, p, kick in conds:
         worlds[name] = make_world(p, kick, ecfg)
     current = None
-    for pair, (name, p, kick) in todo:
+    for seed, pair, (name, p, kick) in todo:
         if current != name:
             worlds[name].set_policy(policy)  # (re)binds the policy's buffers and the solver to this world
             current = name
-        kseed = kick_seed(args.base_seed, pair.uid)
-        rec = base_record(pair, name, p, kick, args, kseed, ecfg)
+        solver.base_seed = seed  # CEM seeds per (seed, pair, plan call)
+        kseed = kick_seed(seed, pair.uid)
+        rec = base_record(pair, name, p, kick, args, kseed, ecfg, seed)
         rec.update(run_episode(worlds[name], policy, solver, model, pair, kseed, ecfg, args.device))
         log.append(rec)
-        print(f"[{args.phase}] {name:13s} pair {pair.idx:3d}: success={rec['success']} steps={rec['n_steps']} "
+        print(f"[{args.phase}] {name:13s} seed {seed} pair {pair.idx:3d}: success={rec['success']} steps={rec['n_steps']} "
               f"kicks {rec['kicks_fired']}/{rec['kicks_full']} plans {rec['plan_calls']} "
               f"{rec['env_steps_between_replans']} plan {rec['plan_time_s']:.2f}s", flush=True)
         if guard.should_stop():

@@ -84,3 +84,32 @@ def test_seed_derivation_is_stable():
     assert plan_seed(0, 5, 0) == plan_seed(0, 5, 0)
     assert len({plan_seed(0, 5, c) for c in range(4)} | {plan_seed(0, 6, 0), plan_seed(1, 5, 0)}) == 6
     assert kick_seed(0, 5) != plan_seed(0, 5, 0)
+
+
+@need
+def test_reference_phase_protocol(tmp_path):
+    """Main-grid protocol (pretrained reference row): pairs from 100, 3 conditions x 2 eval seeds,
+    paired within a seed (same kick seed and first plan), different across seeds; a rerun resumes."""
+    import json
+
+    from cvar.eval import closed_loop as CL
+    from cvar.planning.crn import kick_seed
+
+    assert CL.main(["--phase", "reference", "--run-dir", str(tmp_path), "--device", "cpu", "--smoke"]) == 0
+    rows = [json.loads(x) for x in (tmp_path / "reference" / "episodes.jsonl").read_text().splitlines()]
+    assert len(rows) == 2 * 3 * 2
+    assert {r["pair"] for r in rows} == {100, 101} and {r["seed"] for r in rows} == {0, 1}
+    assert {r["condition"] for r in rows} == {"p0", "p0.05-medium", "p0.15-medium"}
+    assert len({(r["condition"], r["seed"], r["pair"]) for r in rows}) == len(rows)
+    for r in rows:
+        assert r["kick_seed"] == kick_seed(r["seed"], r["pair_uid"])
+    by = {}
+    for r in rows:
+        by.setdefault((r["seed"], r["pair"]), []).append(r)
+    for (seed, pair), rs in by.items():
+        assert len({r["kick_seed"] for r in rs}) == 1 and len({r["plan_seeds"][0] for r in rs}) == 1
+        k = min(25, *(len(r["actions"]) for r in rs))
+        assert all(r["actions"][:k] == rs[0]["actions"][:k] for r in rs)
+    assert by[(0, 100)][0]["plan_seeds"][0] != by[(1, 100)][0]["plan_seeds"][0]
+    assert CL.main(["--phase", "reference", "--run-dir", str(tmp_path), "--device", "cpu", "--smoke"]) == 0
+    assert len((tmp_path / "reference" / "episodes.jsonl").read_text().splitlines()) == len(rows)
