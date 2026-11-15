@@ -25,7 +25,7 @@
 # Resume test:     SMOKE=1 timeout --foreground -s TERM 18 bash ... -> python stopped 0.4 s after SIGTERM,
 #                  phase exit 75 at 3.1 s, 6/12 logged, no stray process; rerun did the other 6, no duplicates.
 # After it ends: sync.sh pull, report-results on runs/main-ref-pretrained-pusht/reference (pooled over
-# seeds, CI by bootstrap over pairs once that's confirmed), kick rates per cell.
+# seeds, CI by bootstrap over pairs, spec section 5), kick rates per cell.
 #
 # The GPU pod runs the copy inside a code snapshot (cvl-snapshots/<name>/jobs/submitted/).
 # SMOKE=1 runs it on CPU with tiny settings (worker-pod test), in runs/smoke-job-ref-pretrained.

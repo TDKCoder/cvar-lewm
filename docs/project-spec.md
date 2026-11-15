@@ -65,13 +65,22 @@ Edge case: with `S = 8, alpha = 0.1`, `ceil(0.8) = 1`, so CVaR is the max. Repor
 
 ## 5. Metrics (definitions are binding)
 
-Per evaluation cell = (env, p, head, cost, alpha/beta, S, seed). Each cell has N episodes
-(target 100), each logged as one JSON line (schema in the `report-results` skill).
+Per evaluation cell = (env, p, head, cost, alpha/beta, S). Each cell has N episodes = 100 eval pairs
+x 2 seeds (target 200), each logged as one JSON line (schema in the `report-results` skill), with its
+`seed` and `pair`. Protocol: `docs/decisions.md` 2026-11-14 "Main-grid eval protocol".
 
-- **Success rate** = mean of the env's own success flag. 95% CI by percentile bootstrap over episodes
-  (10,000 resamples, fixed seed), cross-checked with a Wilson interval.
+- **Resampling unit = the eval pair.** The episodes of one pair (both seeds) share a start and goal,
+  so they are not independent. Every CI below is a percentile bootstrap over **pairs**: draw the 100
+  pairs with replacement, keep all episodes of each drawn pair together, recompute the statistic
+  (10,000 resamples, fixed seed). (Approved by Rohan 2026-11-14.)
+- **Success rate** = mean of the env's own success flag over the cell's episodes. 95% CI by the
+  pair bootstrap. A Wilson interval (which treats episodes as independent) is shown only as a
+  labeled reference, never as the CI.
+- **Comparisons** (head vs head, cost vs cost, p vs p) are paired: per pair, d_i = (mean over the
+  pair's episodes in cell A) - (same in cell B), using the same pairs and seeds; report mean d with
+  a 95% CI from bootstrapping the d_i over pairs.
 - **Worst-10% final cost** = mean of the top `ceil(0.1 N)` final costs in the cell (tail metric).
-  Bootstrap CI.
+  Pair-bootstrap CI.
 - **Failure rate** = 1 - success rate (reported separately because the hypotheses are about tails).
 - **Plan time** = mean wall-clock seconds per replanning call (GPU, after warm-up).
 - **Realized kick rate** (PushT; reported next to nominal `p` in every table and figure, and in the
@@ -79,7 +88,7 @@ Per evaluation cell = (env, p, head, cost, alpha/beta, S, seed). Each cell has N
   (kicks applied at full size, `s = 1`). Per cell:
   `fired_rate = sum(kicks_fired) / sum(n_steps)`, which should match `p` (the `u_t` are i.i.d. and
   independent of the policy), and `full_rate = sum(kicks_full) / sum(n_steps)`, with a 95% CI by
-  bootstrap over episodes. `full_rate` depends on the policy: kicks into the agent or a wall are
+  the pair bootstrap. `full_rate` depends on the policy: kicks into the agent or a wall are
   scaled back or vetoed (about 0.56 p in contact-heavy play, `docs/decisions.md` 2026-11-12).
   **Comparable across heads:** within each group of cells that differ only in the head, the heads'
   `full_rate` CIs must overlap. If they don't, the heads faced different realized noise, and that

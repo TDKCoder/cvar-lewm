@@ -3,6 +3,44 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-14: Head decisions: K = 8, trunk from pretrained weights, one head per p; trunk boundary (proposed)
+
+- **Rohan's decisions (2026-11-14):**
+  1. Mixture **K = 8**, no tuning.
+  2. The **trunk starts from the pretrained predictor weights** for all three heads. If the trunk's
+     192-d output is already in z-space, the deterministic readout starts at the identity (so that
+     head starts exactly at pretrained LeWM), and the mixture readouts start near the identity with
+     small noise, so winner-take-all can split them.
+  3. **One head per p: 18 runs** (3 heads x 3 p x 2 seeds). A pooled model can't tell p apart: its
+     spread would be too wide at p = 0 and too narrow at p = 0.15, which biases H1 at p = 0 and
+     breaks H3. Several runs are packed per job, each job under 12 h and resumable per run.
+- **Measured: ARPredictor's output h is not in z-space** (`cvar/predictors/zspace_check.py`,
+  `results/phase0/zspace_check.json`; CPU worker; upstream's 50 eval episodes, 6,062 LeWM training
+  windows (history 3, frameskip 5) with stored frames; linear fit on 25 episodes, scored on the other 25,
+  3,101 windows). One-step error against the encoder's true z_{t+1}, squared error summed over 192 dims:
+
+  | readout of h | MSE | R^2 |
+  |---|---|---|
+  | `pred_proj(h)` (pretrained LeWM) | 1.59 | 0.992 |
+  | identity, h itself | 135.5 | 0.30 |
+  | best linear map h -> pred_proj(h) | 41.1 | 0.79 |
+  | no-change baseline z_t | 39.2 | 0.80 |
+
+  LeWM's `predict` maps h through `pred_proj` (Linear-BN-GELU-Linear, 792,768 params), and that MLP
+  matters: no linear readout on h beats copying z_t. So with the trunk = action_encoder + ARPredictor
+  (entry below), the identity init doesn't apply, and a linear deterministic head would start far
+  from pretrained LeWM.
+- **Proposed fix (awaiting Rohan; no head code until confirmed): put `pred_proj` inside the trunk.**
+  Trunk = action_encoder + ARPredictor + pred_proj (= LeWM's whole predictor path, 11,740,334 params,
+  all from pretrained weights). Its output `h_t = pred_proj(...)` is LeWM's predicted z_{t+1}, in
+  z-space by training. Then Rohan's init applies as written:
+  - deterministic: `W = I, b = 0` -> exactly pretrained LeWM at step 0; total 11,777,390;
+  - mixture: 8 readouts `I + N(0, sigma^2)` with small sigma, mixture logits 0 (uniform); total
+    12,038,326 (+2.2%);
+  - flow: the velocity MLP conditioned on `h_t` (its z-space prediction), 827,520; total 12,567,854
+    (+6.7%). All within 10%. The planning cost model is unchanged: pred_proj was already inside the
+    timed get_cost.
+
 ## 2026-11-14: SU plan for weeks B-F (front-loaded; first training job is the checkpoint)
 
 - `results/phase0/su_plan.md` (`cvar/eval/su_plan.py`, from the A30 timings and the kick-check logs).
@@ -47,12 +85,12 @@ whether it changes anything promised in the proposal.
   CVaR = mean), so it **runs once** and the same episodes are reported in all three cost columns
   (Rohan, 2026-11-14), marked as such in the tables. Same for the pretrained reference row.
 - **Planner:** upstream's CEM settings and 25-step replan (entry 2026-11-13), CRN as in the kick check.
-- **CIs (proposed; changes spec section 5's resampling unit, so it needs your OK before the spec
-  changes):** the 2 episodes of a pair (seeds 0, 1) share a start and goal, so they are not
+- **CIs (approved by Rohan 2026-11-14; spec section 5 updated):** the 2 episodes of a pair (seeds 0, 1) share a start and goal, so they are not
   independent. The bootstrap resamples **pairs** (100 clusters, both seeds of a pair together; 10,000
   resamples, fixed seed). Paired differences (CVaR - mean, flow - deterministic, p0 - p0.15) are
-  bootstrapped the same way. Per-seed rates are reported next to the pooled cell. Wilson intervals stay
-  as a cross-check.
+  bootstrapped the same way, on per-pair differences (mean over the pair's seeds in cell A minus the
+  same in cell B). Per-seed rates are reported next to the pooled cell. Wilson intervals appear only
+  as a labeled reference.
 - **Kick-check pairs 0-99 can't serve as the pretrained reference row:** (1) they are on different
   pairs from the main grid, so the row wouldn't be paired with the heads; (2) they have one eval
   seed, not 2; (3) pairs 0-49 picked the kick size by a rule on this very model's drop at p = 0.15,
@@ -82,11 +120,8 @@ whether it changes anything promised in the proposal.
 - **Cost model for planning:** P (trunk-pass equivalents per candidate) = 1 (deterministic), S (mixture),
   S (1 + 0.1 n_euler) for flow, assuming one MLP pass costs 10% of a trunk pass (`su_plan.py --mlp-frac`).
   Re-time with the real head on the GPU (the first training job) and rerun `su_plan.py`.
-- **Open (Rohan to decide before head code):** (1) K for the mixture (8 proposed, so S = 8 can cover
-  every component); (2) trunk init: from the pretrained predictor weights or from scratch, the same
-  for all three heads; (3) one head per p condition (18 runs for 3 heads x 3 p x 2 seeds) or one per
-  head trained on the three conditions pooled (6 runs). At a fixed number of epochs per window,
-  (3) costs the same either way.
+- Open items (1)-(3) were decided by Rohan, and the trunk boundary needs revising: entry above,
+  "Head decisions".
 - Effect on proposal: none in substance. The proposal says "matched parameter counts" and doesn't fix the
   architecture. The deterministic baseline uses a linear readout instead of upstream's MLP `pred_proj`;
   the pretrained LeWM (with `pred_proj`) stays as the reference row.
@@ -237,7 +272,7 @@ whether it changes anything promised in the proposal.
   ~7 points of open-loop success (median error 3.2 px). Those conditions are on hold anyway (quota).
 - Effect on proposal: none; it fixed no magnitudes.
 
-## 2026-11-13: Training data for the heads: noisy-expert replay + weak policy, CPU collection and encoding
+## 2026-11-13: Training data for the heads: noisy-expert replay + weak policy (collect + encode on the GPU)
 
 - **Status (Rohan, 2026-11-13):** approved, with three changes. (1) The second transient expert
   download is approved; keep every non-pixel column plus the excluded-episode list so it is never

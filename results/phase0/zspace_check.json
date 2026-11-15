@@ -1,0 +1,23 @@
+{
+ "n_windows": 6062,
+ "n_test": 3101,
+ "episodes": 50,
+ "mse_vs_true_next_z": {
+  "pretrained_pred_proj": 1.5924346932434423,
+  "identity_h": 135.4594164056193,
+  "linear_fit_to_pred_proj": 41.0897938372955,
+  "copy_z_t": 39.19203186035156
+ },
+ "r2_vs_true_next_z": {
+  "pretrained_pred_proj": 0.9917124618203823,
+  "identity_h": 0.29502598127666024,
+  "linear_fit_to_pred_proj": 0.7861556039540851,
+  "copy_z_t": 0.7960321307182312
+ },
+ "linear_fit_r2_vs_pred_proj": 0.7916292192764752,
+ "h_stats": {
+  "mean_norm": 13.39138386470299,
+  "z_mean_norm": 13.912353515625,
+  "cos_h_vs_pred_proj": 0.6334818043097289
+ }
+}
