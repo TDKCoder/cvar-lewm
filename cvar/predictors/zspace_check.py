@@ -25,16 +25,12 @@ import torch
 HIST, SKIP = 3, 5
 
 
-def main(argv=None) -> int:
+def build_windows(model, device: str):
+    """Upstream's 50 eval episodes -> LeWM training windows. Returns E (n, 3, 192) history latents,
+    A (n, 3, 10) normalized action blocks, T (n, 192) true z_{t+1}, ep (n,) episode ids, and the
+    held-out mask (odd-ranked episodes; the linear fit uses the even ones)."""
     from cvar.planning.bench_cpu import eval_transform
-    from cvar.utils.checkpoint import load_lewm
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--device", default="cpu")
-    a = ap.parse_args(argv)
-    if "CVL_NCPU" in os.environ:
-        torch.set_num_threads(int(os.environ["CVL_NCPU"]))
     store = Path(os.environ["STABLEWM_HOME"]) / "pusht"
     zc = np.load(store / "expert_columns.npz")
     ev = np.load(store / "expert_eval_states.npz")
@@ -42,13 +38,11 @@ def main(argv=None) -> int:
     epi, step = zc["episode_idx"][rows], zc["step_idx"][rows]
     act = (zc["action"][rows] - ev["scaler_action_mean"]) / ev["scaler_action_scale"]
     px = zc["eval_pixels"]
-
-    model = load_lewm("pusht/lewm", a.device).eval()
     tf = eval_transform()
     Z = []
     with torch.inference_mode():
         for i in range(0, len(px), 256):
-            x = torch.stack([tf(f) for f in px[i:i + 256]])[:, None].to(a.device)
+            x = torch.stack([tf(f) for f in px[i:i + 256]])[:, None].to(device)
             Z.append(model.encode({"pixels": x})["emb"][:, -1].float().cpu())
     Z = torch.cat(Z).numpy()
 
@@ -67,6 +61,21 @@ def main(argv=None) -> int:
             W_e.append(Z[fr[:HIST]]); W_a.append(ablk); W_t.append(Z[fr[HIST]]); W_ep.append(e)
     E = torch.tensor(np.stack(W_e)); A = torch.tensor(np.stack(W_a), dtype=torch.float32)
     T = np.stack(W_t); ep = np.array(W_ep)
+    te = ~np.isin(ep, np.unique(ep)[::2])
+    return E, A, T, ep, te
+
+
+def main(argv=None) -> int:
+    from cvar.utils.checkpoint import load_lewm
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--device", default="cpu")
+    a = ap.parse_args(argv)
+    if "CVL_NCPU" in os.environ:
+        torch.set_num_threads(int(os.environ["CVL_NCPU"]))
+    model = load_lewm("pusht/lewm", a.device).eval()
+    E, A, T, ep, _ = build_windows(model, a.device)
     with torch.inference_mode():
         H, P = [], []
         for i in range(0, len(E), 512):

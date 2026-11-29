@@ -3,6 +3,34 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-29: Head training recipe and the choices Claude made (for Rohan's review)
+
+- Code: `cvar/predictors/heads.py` (trunk + det / mix / flow), `train_heads.py`, `step0_check.py`;
+  job `jobs/queue/train-heads-p015-s0.sh`. Tests: `tests/test_heads.py` (9), `tests/train_heads_resume.sh`.
+- **From upstream / earlier decisions (not new):** LeWM's windows (history 3, frameskip 5, 10-d action
+  blocks, loss on all 3 causal positions, mean over elements as in `train.py`); AdamW lr 5e-5, wd 1e-3,
+  batch 128, grad clip 1.0, bf16 autocast on CUDA; 100 epochs (the su_plan assumption); trunk init and
+  BN handling (entry below); flow MLP = MAR's SimpleMLPAdaLN at width 192, 3 blocks (827,520 params).
+- **Step 0 measured (CPU worker):** the deterministic head before training gives one-step MSE
+  1.592435 on zspace_check's 3,101 held-out windows; pretrained LeWM's `predict` gives 1.592435 on the
+  same windows (|difference| 7e-12; max prediction difference 1.4e-6). Parameter totals measured
+  equal to the plan: det 11,777,390; mix 12,038,326; flow 12,567,854.
+- **Claude's choices, open to change:**
+  1. Mixture all-heads weight `LAMBDA_ALL = 0.01` (on the mean error over the 8 readouts) and
+     classifier weight 1.0. The classifier sees `h` **detached**, so the trunk is trained by regression
+     only, as in the other two heads.
+  2. Flow: MAR's zero-init of the AdaLN modulations and the output layer, so v = 0 at step 0 (a sample
+     is then pure noise until training moves it); tau embedded as tau x 1000 with 256 sinusoidal
+     frequencies; Euler sampling from tau = 0 to 1.
+  3. Validation = episodes with `ep_index % 20 == 3` (5%; the same episodes at every p). Logged at step
+     0 and every epoch: the head's own loss and the one-step squared error (sum over 192 dims, last
+     position) of the head's mean prediction (flow: mean of 8 samples).
+  4. Same data order for every head (permutation per epoch from `default_rng([seed, epoch])`), so heads
+     are compared on identical batches; head-specific noise from a generator seeded (seed, head).
+  5. Checkpoints keep only the newest (about 150 MB with Adam state) and are deleted when a run writes
+     `final.pt` (weights only, ~50 MB); they exist only for resume.
+- Effect on proposal: none.
+
 ## 2026-11-29: Replan to a Dec 10 final report; seed 0 is the core
 
 - **Rohan's decisions (2026-11-29).** UCSD's quarter ends Sat Dec 12 (finals Dec 5-12); plan for a
