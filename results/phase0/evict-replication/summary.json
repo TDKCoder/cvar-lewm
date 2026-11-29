@@ -1,0 +1,229 @@
+{
+ "cells": {
+  "p0": {
+   "p": 0.0,
+   "kick": null,
+   "n": 50,
+   "successes": 42,
+   "success": 0.84,
+   "success_wilson": [
+    0.7148578382325514,
+    0.916625793645991
+   ],
+   "n_steps": 1537,
+   "fired_rate": 0.0,
+   "fired_rate_ci": [
+    0.0,
+    0.0
+   ],
+   "full_rate": 0.0,
+   "full_rate_ci": [
+    0.0,
+    0.0
+   ],
+   "plan_calls_per_episode": [
+    1,
+    2
+   ],
+   "env_steps_between_replans": [
+    25
+   ],
+   "plan_time_s_mean": 1.1116784807853402
+  },
+  "p0.05-large": {
+   "p": 0.05,
+   "kick": "large",
+   "n": 50,
+   "successes": 24,
+   "success": 0.48,
+   "success_wilson": [
+    0.3479713519089993,
+    0.6148825520981452
+   ],
+   "n_steps": 1887,
+   "fired_rate": 0.04663487016428193,
+   "fired_rate_ci": [
+    0.037180813938444086,
+    0.05634562032217129
+   ],
+   "full_rate": 0.030206677265500796,
+   "full_rate_ci": [
+    0.022452044205638167,
+    0.03833870009665208
+   ],
+   "plan_calls_per_episode": [
+    1,
+    2
+   ],
+   "env_steps_between_replans": [
+    25
+   ],
+   "plan_time_s_mean": 1.1031736047565937
+  },
+  "p0.05-medium": {
+   "p": 0.05,
+   "kick": "medium",
+   "n": 50,
+   "successes": 39,
+   "success": 0.78,
+   "success_wilson": [
+    0.6475845030451719,
+    0.8724608408548042
+   ],
+   "n_steps": 1644,
+   "fired_rate": 0.046228710462287104,
+   "fired_rate_ci": [
+    0.03701454407304089,
+    0.05570144691415207
+   ],
+   "full_rate": 0.031630170316301706,
+   "full_rate_ci": [
+    0.023110349760772454,
+    0.04024608807843882
+   ],
+   "plan_calls_per_episode": [
+    1,
+    2
+   ],
+   "env_steps_between_replans": [
+    25
+   ],
+   "plan_time_s_mean": 1.103159368764609
+  },
+  "p0.15-large": {
+   "p": 0.15,
+   "kick": "large",
+   "n": 50,
+   "successes": 13,
+   "success": 0.26,
+   "success_wilson": [
+    0.15871527430089563,
+    0.39553157378483916
+   ],
+   "n_steps": 2150,
+   "fired_rate": 0.15395348837209302,
+   "fired_rate_ci": [
+    0.13834589936811179,
+    0.16997700919413533
+   ],
+   "full_rate": 0.11255813953488372,
+   "full_rate_ci": [
+    0.09672660660503164,
+    0.1282051282051282
+   ],
+   "plan_calls_per_episode": [
+    1,
+    2
+   ],
+   "env_steps_between_replans": [
+    25
+   ],
+   "plan_time_s_mean": 1.1110130250640213
+  },
+  "p0.15-medium": {
+   "p": 0.15,
+   "kick": "medium",
+   "n": 50,
+   "successes": 21,
+   "success": 0.42,
+   "success_wilson": [
+    0.2937500326623289,
+    0.5576655833662493
+   ],
+   "n_steps": 1983,
+   "fired_rate": 0.15380736258194655,
+   "fired_rate_ci": [
+    0.13671616857466157,
+    0.17047286086603433
+   ],
+   "full_rate": 0.12203731719616742,
+   "full_rate_ci": [
+    0.10512766484878533,
+    0.13796601248214152
+   ],
+   "plan_calls_per_episode": [
+    1,
+    2
+   ],
+   "env_steps_between_replans": [
+    25
+   ],
+   "plan_time_s_mean": 1.1032050388865173
+  }
+ },
+ "paired_drops": {
+  "p0.05-medium": {
+   "n_pairs": 50,
+   "drop": 0.06,
+   "ci": [
+    -0.04,
+    0.16
+   ],
+   "pairs_lost": 5,
+   "pairs_gained": 2
+  },
+  "p0.15-medium": {
+   "n_pairs": 50,
+   "drop": 0.42,
+   "ci": [
+    0.26,
+    0.58
+   ],
+   "pairs_lost": 23,
+   "pairs_gained": 2
+  },
+  "p0.05-large": {
+   "n_pairs": 50,
+   "drop": 0.36,
+   "ci": [
+    0.24,
+    0.5
+   ],
+   "pairs_lost": 18,
+   "pairs_gained": 0
+  },
+  "p0.15-large": {
+   "n_pairs": 50,
+   "drop": 0.58,
+   "ci": [
+    0.44,
+    0.72
+   ],
+   "pairs_lost": 29,
+   "pairs_gained": 0
+  }
+ },
+ "rule": [
+  {
+   "kick": "medium",
+   "evaluated": true,
+   "drop_ge_0.10": true,
+   "ci_excludes_0": true,
+   "success_p015_ge_0.30": true,
+   "qualifies": true
+  },
+  {
+   "kick": "large",
+   "evaluated": true,
+   "drop_ge_0.10": true,
+   "ci_excludes_0": true,
+   "success_p015_ge_0.30": false,
+   "qualifies": false
+  }
+ ],
+ "chosen_kick": "medium",
+ "verdict": "use medium",
+ "drift": {
+  "device": "cuda",
+  "first_plan_max_abs_diff_across_conditions": {
+   "max": 0.0,
+   "n_pairs": 50,
+   "n_pairs_exact": 50
+  },
+  "repeat_pair0_p0": {
+   "same_length": true,
+   "max_abs_diff": 0.0,
+   "same_success": true
+  }
+ }
+}

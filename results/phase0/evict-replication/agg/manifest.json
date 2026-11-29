@@ -1,0 +1,31 @@
+{
+  "created": "2026-11-29T05:04:12-0800",
+  "args": {
+    "patterns": [
+      "runs/phase0-evict-test/kickcheck"
+    ],
+    "out": "results/phase0/evict-replication/agg",
+    "by_seed": false,
+    "seeds": null,
+    "diff": [
+      "p",
+      "kick"
+    ],
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "ci_method": "percentile bootstrap over eval pairs (pair_set, pair); per-cell stream default_rng([seed, crc32(cell key)])",
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/phase0-evict-test/kickcheck/episodes.jsonl",
+      "episodes": 250,
+      "sha256": "0126d318f19caccdec21ef0c0aee0bca99505dba9df67eb1f101970edbab714f"
+    }
+  ],
+  "episodes_loaded": 250,
+  "total_episodes": 250,
+  "cells": 5,
+  "diffs": 8
+}
