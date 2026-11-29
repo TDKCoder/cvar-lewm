@@ -20,7 +20,8 @@ Two modes: **experiment** (default; argument is a runs glob like `runs/eval-*-p0
  "n_steps": 50, "kicks_fired": 8, "kicks_full": 5}
 ```
 
-Required keys: `env, p, head, cost, seed, episode, success, final_cost`, plus for `env == "pusht"`
+Required keys: `env, p, head, cost, seed, episode, pair, success, final_cost` (and `pair_set` when
+pairs come from more than one set; a pair = `(pair_set, pair)`), plus for `env == "pusht"`
 `n_steps` (env steps taken), `kicks_fired` (steps with `u_t < p`) and `kicks_full` (kicks applied at
 full size, `info["cvl_kick"][5] == 1`), also at p = 0 (zeros). Optional: `alpha, beta, S, n_euler,
 plan_time_s`. A cell is everything except `seed` and `episode` (pooled over seeds; pass
@@ -38,15 +39,21 @@ Training runs write `runs/<RUN_ID>/metrics.jsonl` (`step, wall_s, train_loss, va
 2. **Aggregate.**
    `.venv-analysis/bin/python .claude/skills/report-results/scripts/aggregate.py "runs/<glob>" --out results/<exp-name>`
    Produces `summary.csv`, `summary.md`, `manifest.json` (input files, line counts, sha256).
-   Metrics: success rate with 95% percentile-bootstrap CI (10,000 resamples, seed 0); worst-10%
-   final cost = mean of the top `ceil(0.1 n)` final costs, with bootstrap CI; failure rate; mean plan time;
+   **Every CI is a pair bootstrap** (spec section 5): resample the cell's eval pairs with replacement,
+   all episodes of a pair together (10,000 resamples; per-cell stream from `--seed` and the cell key).
+   Metrics: success rate with that CI (Wilson columns are a labeled reference only); worst-10%
+   final cost = mean of the top `ceil(0.1 n)` final costs, with CI; failure rate; mean plan time;
    for PushT the realized kick rates `fired_rate`, `full_rate` (= sum of kicks / sum of n_steps,
-   episode-bootstrap CI). `kick_check.md` compares `full_rate` across heads within each cell group:
+   pair-bootstrap CI). Paired comparisons: `--diff head --diff cost --diff p` writes `diffs.csv/.md`
+   (mean per-pair difference A - B with a pair-bootstrap CI; a p = 0 cell pairs with any kick size).
+   `--seeds 0` restricts to seed 0 (to pair the reference row's seed-0 episodes with the heads). `kick_check.md` compares `full_rate` across heads within each cell group:
    **report every KICK-RATE MISMATCH** next to the head comparison it affects (spec section 5).
 3. **Verify independently.**
    `.venv-analysis/bin/python .claude/skills/report-results/scripts/verify_summary.py "runs/<glob>" results/<exp-name>/summary.csv`
-   It recomputes counts, success rates and worst-10% from the raw files with a separate pure-Python
-   path and compares Wilson intervals to the bootstrap CIs. **If it exits non-zero, stop and report
+   It recomputes counts, n_pairs, success rates, worst-10% and the paired differences from the raw
+   files with a separate pure-Python path, and **redoes the pair bootstrap independently** (bounds
+   and width within 0.015 + 1/n; an episode-level bootstrap on 2-seed cells fails). Pass the same
+   `--seeds` (read from manifest.json if omitted). **If it exits non-zero, stop and report
    the mismatch; don't publish numbers.**
 4. **Figures** in `notebooks/<exp-name>.ipynb` (the user prefers notebooks), saved to
    `results/<exp-name>/*.png` and `.pdf`. House style: success rate vs `p` with CI error bars, one
