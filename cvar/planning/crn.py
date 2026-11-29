@@ -49,6 +49,8 @@ class CRNCEMSolver(CEMSolver):
         assert self.pair_uid is not None, "call begin_episode(pair_uid) before planning"
         seed = plan_seed(self.base_seed, self.pair_uid, len(self.calls))
         self.torch_gen.manual_seed(seed)
+        if hasattr(self.model, "begin_solve"):  # RiskCostModel: its sample noise follows the same seed (CRN)
+            self.model.begin_solve(seed)
         env_step = int(self.step_fn())
         t0 = time.perf_counter()
         out = super().solve(info_dict, init_action=init_action)
