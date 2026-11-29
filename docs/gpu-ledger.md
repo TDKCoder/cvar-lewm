@@ -8,3 +8,5 @@ Weekly budget (default, confirm on the Dashboard): 10 SU per member per workspac
 | submitted (PT) | job | class | peak? | est_h | est_SU | pod | actual_h | actual_SU | notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-11-13 18:46 | smoke-eval-pusht | medium | peak | 1.0 | 1.000 | cvl-smoke-eval-pusht |  |  | Phase 0 GPU smoke: get_cost/encode/collect timings, 10-ep upstream eval, closed-loop kick check (250 ep) |
+| 2026-11-29 04:50 | evict-test-eval-pusht | medium | off-peak | 1.0 | 0.500 | cvl-evict-test-eval-pusht |  |  | Eviction test: kick check on our pairs 50-99 (250 ep, replication); Rohan deletes the pod mid-run, then resubmits |
+| 2026-11-29 04:57 | evict-test-eval-pusht | medium | off-peak | 1.0 | 0.500 | cvl-evict-test-eval-pusht |  |  | Eviction test: kick check on our pairs 50-99 (250 ep, replication); Rohan deletes the pod mid-run, then resubmits |
