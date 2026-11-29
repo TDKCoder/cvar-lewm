@@ -4,6 +4,53 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-11-29: Eviction test + pairs 50-99 replication; main-grid data collection
+
+**Question / hypothesis:** infrastructure, not H1-H3: (a) does a real pod deletion stop a job cleanly
+and does the resubmission resume it without duplicates; (b) does the kick-size rule pick medium on
+pairs 50-99 as it did on 0-49 (replication, never pooled); (c) does collection produce the planned,
+paired training data.
+
+**Setup:** (a, b) `jobs/submitted/evict-test-eval-pusht.sh`, code at `41fa3a8` (re-smoked on CPU at
+HEAD first: exit 0, drift exact, 57/57 pytest); pretrained LeWM, kick check on our seed-0 pairs
+50-99 x 5 conditions, upstream CEM; Rohan deleted the pod at 94 episodes, then resubmitted.
+(c) `jobs/submitted/collect-main-grid.sh` (code `90ce498`, header-only changes since): 3 conditions
+x 4,000 paired episodes. First launch stuck in Init on a node whose course-workspace NFS mount failed
+("No route to host"), deleted after ~30 min; the resubmission ran normally.
+
+**Commands:**
+```
+scripts/sync.sh pull "phase0-evict-test"
+.venv-analysis/bin/python cvar/eval/kick_check_report.py runs/phase0-evict-test/kickcheck --out results/phase0/evict-replication
+.venv-analysis/bin/python .claude/skills/report-results/scripts/aggregate.py runs/phase0-evict-test/kickcheck --out results/phase0/evict-replication/agg --diff p --diff kick
+.venv-analysis/bin/python .claude/skills/report-results/scripts/verify_summary.py runs/phase0-evict-test/kickcheck results/phase0/evict-replication/agg/summary.csv
+```
+
+**Results:**
+- (a) Kill: SIGTERM forwarded by the job script (PID 1's child), python stopped between episodes 0.4 s
+  after SIGTERM, phase exit 75 at 1.8 s (grace period 30 s). Resume: "156 episodes to run (94 already
+  logged)", 250 total, no duplicates (aggregator and verifier), no failed phases. **PASS.**
+- (b) Pairs 50-99, pretrained LeWM (pair-bootstrap CIs, verifier PASS):
+
+  | condition | success | paired drop vs p0 [95% CI over pairs] |
+  |---|---|---|
+  | p0 | 0.84 | - |
+  | p0.15 medium | 0.42 | +0.42 [+0.26, +0.58] |
+  | p0.15 large | 0.26 | +0.58 [+0.44, +0.72] |
+
+  Rule: medium qualifies (drop >= 0.10, CI excludes 0, success >= 0.30); large fails the floor.
+  **Same choice as pairs 0-49 (medium).** CRN exact on all 50 pairs. Realized kicks at p0.15 medium:
+  0.154 fired / 0.122 full-size per step.
+- (c) Per condition: 4,000 episodes (1,500 replay / 1,500 noisy replay / 1,000 weak), 494,462 steps
+  (= plan), 40 chunks; fired kicks per step 0.0 / 0.0499 / 0.1497 at p = 0 / 0.05 / 0.15 (full-size
+  0.0 / 0.035 / 0.107); fp16 rounding / step-change MSE <= 4e-6; episodes paired across p (same
+  index, source, reset seed, kind); 1.2 GB on `~/private`; ~1,240 env steps/s.
+
+**Verdict:** eviction path works end to end; medium replicates; training data ready.
+
+**Caveats:** one deletion at one point in an episode; the replication has 50 pairs (CI half-width
+~0.16). Actual SU for both jobs: pending (Dashboard).
+
 ## 2026-11-13: GPU smoke job (smoke-eval-pusht): timings, upstream eval, closed-loop kick check
 
 **Question / hypothesis:** infrastructure, not H1-H3: (a) what planning and encoding cost on the GPU;
