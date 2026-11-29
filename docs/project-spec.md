@@ -66,11 +66,13 @@ Edge case: with `S = 8, alpha = 0.1`, `ceil(0.8) = 1`, so CVaR is the max. Repor
 ## 5. Metrics (definitions are binding)
 
 Per evaluation cell = (env, p, head, cost, alpha/beta, S). Each cell has N episodes = 100 eval pairs
-x 2 seeds (target 200), each logged as one JSON line (schema in the `report-results` skill), with its
-`seed` and `pair`. Protocol: `docs/decisions.md` 2026-11-14 "Main-grid eval protocol".
+x 1 seed (seed 0; N = 100; the reference row has eval seeds 0 and 1, N = 200), each logged as one JSON
+line (schema in the `report-results` skill), with its `seed` and `pair`. Protocol: `docs/decisions.md`
+2026-11-14 "Main-grid eval protocol"; one seed since 2026-11-29 "Replan to Dec 10".
 
-- **Resampling unit = the eval pair.** The episodes of one pair (both seeds) share a start and goal,
-  so they are not independent. Every CI below is a percentile bootstrap over **pairs**: draw the 100
+- **Resampling unit = the eval pair.** The episodes of one pair (all its seeds) share a start and goal,
+  so they are not independent. With one seed per pair this is the ordinary bootstrap over episodes; the
+  same code handles the reference row's 2 seeds per pair. Every CI below is a percentile bootstrap over **pairs**: draw the 100
   pairs with replacement, keep all episodes of each drawn pair together, recompute the statistic
   (10,000 resamples, fixed seed). (Approved by Rohan 2026-11-14.)
 - **Success rate** = mean of the env's own success flag over the cell's episodes. 95% CI by the
@@ -110,13 +112,22 @@ doesn't beat the mean cost, H3 still answers whether JEPA predictors capture dyn
 
 ## 7. Experiment grid
 
-Main grid (PushT): 3 heads x {mean, mean+std(beta=1), CVaR(alpha=0.25)} x p in {0, 0.05, 0.15}
-x 2 seeds x 100 episodes, S = 8 samples per candidate. The deterministic head (S = 1) gives identical
-plans under all three costs: it runs once and is reported in all three columns. Protocol (pairs 100-199,
-seed k = training seed and eval seed, pretrained-LeWM reference row): `docs/decisions.md` 2026-11-14. Ablations on the flow head at p = 0.15: alpha in {0.1, 0.25, 0.5, 1},
-S in {4, 8, 16}, Euler steps in {1, 2, 4, 8}. TwoRoom: 3 heads x {mean, CVaR} x slip on/off.
-The main grid runs with `randomize_physics` off. Secondary condition (physics noise): `randomize_physics`
-on at p in {0, 0.15}, flow and deterministic heads, {mean, CVaR(alpha=0.25)}.
+**Plan to the Dec 10 report (decision 2026-11-29 "Replan to Dec 10").**
+
+Core (PushT, `randomize_physics` off): 3 heads x {mean, mean+std(beta=1), CVaR(alpha=0.25)} x
+p in {0, 0.05, 0.15}, **seed 0** (training seed 0 = eval seed 0), our pairs 100-199 (100 episodes per
+cell), S = 8 samples per candidate, flow n_euler = 4. The deterministic head (S = 1) gives identical plans under
+all three costs: it runs once and is reported in all three columns. Plus the pretrained-LeWM
+reference row (pairs 100-199, eval seeds 0 and 1) and the H3 calibration study (CPU worker).
+Protocol: `docs/decisions.md` 2026-11-14 "Main-grid eval protocol".
+
+Optional if time: flow head at p = 0.15, n_euler = 1, all three costs (compared with the main grid's
+n_euler = 4 cells, same pairs and seed).
+
+Cut: TwoRoom; the `randomize_physics` condition (drag and mass); the beta sweep; the S sweep; the
+compute-matched control; seed 1; the separate training-timing job (the first training job, seed 0, all
+three heads at p = 0.15, logs per-step time and is the measurement). Not planned (neither kept nor
+cut): alpha in {0.1, 0.5}, n_euler in {2, 8}.
 
 ## 8. Compute budget
 
@@ -132,18 +143,20 @@ Plan:
 - Pack several eval cells into one job (one pod start, one CUDA warm-up) when each cell is short.
 - Keep the running total in `docs/gpu-ledger.md`.
 
-## 9. Schedule (re-based to Nov 9; proposal's week 1 was Oct 26)
+## 9. Schedule (re-planned 2026-11-29 to a final report on Thu Dec 10)
 
-Confirm the final deadline with the course. Assuming Dec 20:
+UCSD's quarter ends Sat Dec 12 (finals Dec 5-12). **Plan for a final report on Thu Dec 10** until
+Rohan confirms the date. SU weeks run Mon 00:00 to Mon 00:00 Pacific with no carry-over; off-peak
+is 1 AM-4 PM Pacific. SU per item: `results/phase0/su_plan.md`.
 
 | Week | Dates | Deliverable |
 |---|---|---|
-| A | Nov 9-15 | Phase 0: env audit, install, codebase map, CPU forward/plan on pretrained ckpt, stochastic PushT wrapper + tests, GPU smoke job queued |
-| B | Nov 16-22 | Collect stochastic PushT data (CPU pods); pre-encode latents (GPU); train deterministic, mixture, flow heads |
-| C | Nov 23-29 | Thanksgiving, light: CVaR / mean+std planner; first success-vs-p curves run unattended |
-| D | Nov 30-Dec 6 | Full PushT grid, 2 seeds; ground-truth calibration study |
-| E | Dec 7-13 | Ablations; TwoRoom slip variant if on schedule |
-| F | Dec 14-20 | Final report, figures, code release |
+| A-B | Nov 9-22 | Phase 0 (done): env audit, install, codebase map, stochastic PushT + tests, GPU smoke, kick size = medium, head design |
+| C | Sun Nov 29 (SU expire at midnight) | GPU: eviction test, then the pairs 50-99 replication check (CPU), then collect + encode, then the reference row. CPU: head code + training job (CPU smoke + resume test), the three costs with CRN, pair bootstrap in aggregate.py and the verifier |
+| D | Nov 30-Dec 6 | Train seed 0: first job = 3 heads at p = 0.15 (training-time measurement), then p = 0, 0.05; main grid seed 0; H3 calibration (CPU) |
+| E | Dec 7-9 | Spill-over only (the pessimistic week D is 13.1 SU, over 10); optional flow n_euler = 1; figures and report |
+| | Thu Dec 10 | Final report |
 
-Cut order if behind: TwoRoom, then the `randomize_physics` condition, then the beta sweep, then the S ablation. Never cut: p sweep with
-CIs, CVaR vs mean on the flow head, calibration (H3).
+Cut order if behind (**proposed by Claude 2026-11-29, awaiting Rohan**; from the top): the optional n_euler = 1 run, then the
+mean+std column (mixture and flow), then p = 0.05. Never cut: p in {0, 0.15} with CIs, CVaR vs mean
+on the flow head, the reference row, calibration (H3).

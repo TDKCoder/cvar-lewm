@@ -3,7 +3,65 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
-## 2026-11-14: Head decisions: K = 8, trunk from pretrained weights, one head per p; trunk boundary (proposed)
+## 2026-11-29: Replan to a Dec 10 final report; seed 0 is the core
+
+- **Rohan's decisions (2026-11-29).** UCSD's quarter ends Sat Dec 12 (finals Dec 5-12); plan for a
+  final report on **Thu Dec 10** until the date is confirmed.
+  - **Keep:** 3 heads x {mean, mean+std, CVaR_0.25} x p in {0, 0.05, 0.15}, **seed 0**, pairs
+    100-199; the pretrained reference row; H3 calibration on CPU.
+  - **Optional if time:** flow n_euler in {1, 4} at p = 0.15. The main grid's flow cells use
+    n_euler = 4 (the setting `su_plan.py` and the head design assume), so the optional run adds
+    n_euler = 1 and compares it with those cells.
+  - **Cut:** TwoRoom; drag-and-mass (`randomize_physics`); beta and S sweeps; the compute-matched
+    control; seed 1.
+  - **No separate timing job:** the first training job (seed 0, all three heads at p = 0.15) logs
+    per-step time and is the training-time measurement; the remaining 6 runs are sized from it.
+- **Today's GPU order (week C's SU expire at midnight; off-peak until 16:00):** eviction test (Rohan
+  deletes the pod at 10 episodes, then resubmits), then Claude checks the pairs 50-99 replication,
+  then collection, then the reference row.
+- **The reference row keeps eval seeds 0 and 1** (600 episodes, `jobs/queue/ref-pretrained-pusht.sh`
+  as smoke-tested; 0.24 SU). Comparisons with the heads use its seed-0 episodes (paired with the
+  heads' seed 0); the seed-1 episodes are reported next to them.
+- **What one seed changes:** "2 seeds" in the 2026-11-14 protocol becomes seed 0. Every cell is 100
+  episodes, one per pair, so the pair bootstrap reduces to the ordinary bootstrap over episodes; the
+  same code handles the reference row's 2 seeds per pair. CIs get wider (about sqrt(2) for the same
+  per-episode variance). The variation across training seeds is no longer measured: a head
+  difference is a difference between two trained models, not between two training recipes.
+- SU (`results/phase0/su_plan.md`, regenerated): core plan 8.3 SU expected, 14.1 pessimistic. Week
+  D is 7.6 expected / 13.1 pessimistic of 10, so in the pessimistic case the main grid spills into
+  Dec 7-9.
+- Not on either list (open): alpha in {0.1, 0.5}, n_euler in {2, 8}. Not planned.
+- Effect on proposal: the proposal promised 2 seeds, TwoRoom and the beta/S/alpha ablations. The
+  report states the cuts and the reason (time to the end of the quarter).
+
+## 2026-11-29: Trunk boundary approved: trunk = action_encoder + ARPredictor + pred_proj
+
+- **Rohan's decision (2026-11-29)**, approving the proposal of 2026-11-14 (entry below). The trunk is
+  LeWM's whole predictor path, `action_encoder` + `ARPredictor` + `pred_proj` (11,740,334 params),
+  **all from the pretrained weights**, for all three heads. Its output `h_t` is LeWM's own prediction
+  of z_{t+1}, so it is in z-space and the identity inits below mean what they say.
+- **Deterministic readout:** `W = I, b = 0`. **Step-0 test** (unit test, CPU worker): before any
+  training, the deterministic head reproduces pretrained LeWM, on the same held-out windows as
+  `zspace_check.py` (`results/phase0/zspace_check.json`): one-step MSE against the encoder's true
+  z_{t+1} **= 1.59** (squared error summed over 192 dims), and predictions equal to pretrained
+  `predict` up to float tolerance.
+- **Mixture readouts:** each of the K = 8 readouts starts at `I + N(0, 0.0065^2)` (elementwise noise
+  on W, b = 0), mixture logits 0 (uniform weights). The noise is just enough for winner-take-all to
+  split the heads; each readout starts near pretrained LeWM.
+- **Flow:** the velocity MLP is conditioned on `h_t` (entry 2026-11-14 "Predictor heads share one trunk").
+- **BatchNorm.** `pred_proj` is Linear-BN-GELU-Linear. Train and eval are handled **identically for
+  all three heads**: training calls `model.train()` (BN uses batch statistics and updates its
+  running statistics, with the same momentum and batch size for every head); everything else
+  (planning, calibration, the step-0 test, validation loss) runs in `model.eval()`, which uses the running
+  statistics. The flow head's Euler steps rerun only the MLP (no BN), so the trunk's mode is the same
+  whatever the head samples. Planning in train mode would make a candidate's cost depend on the
+  other candidates in its batch, which would also break common random numbers.
+- Parameter totals (to be confirmed by the unit test): deterministic 11,777,390; mixture 12,038,326
+  (+2.2%); flow 12,567,854 (+6.7%). All within 10%.
+- Effect on proposal: none. The deterministic head at step 0 *is* pretrained LeWM; training on our
+  stochastic data is what distinguishes it from the reference row.
+
+## 2026-11-14: Head decisions: K = 8, trunk from pretrained weights, one head per p; trunk boundary (approved 2026-11-29, entry above)
 
 - **Rohan's decisions (2026-11-14):**
   1. Mixture **K = 8**, no tuning.
