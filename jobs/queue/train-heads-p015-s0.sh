@@ -1,36 +1,57 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=4.5 desc="Train det, mix, flow heads at p = 0.15, seed 0 (3 runs, 100 epochs each); logs per-step time = the training-time measurement"
+# JOB-META class=medium est_hours=1.5 desc="Train det, mix, flow heads at p = 0.15, seed 0 (<= 20 epochs each, early stop patience 3, best-val weights); fresh run dir train-p0.15-s0-es"
 #
-# Prepared by Claude Code on 2026-11-29 (code at the commit that adds this script).
+# Prepared by Claude Code on 2026-11-29; recipe changed and requeued 2026-11-30 (decision 2026-11-30
+# "Head training: <= 20 epochs, early stopping"). The 2026-11-30 14:13 run (100-epoch recipe, run dir
+# train-p0.15-s0) was stopped by Rohan after ~3 det epochs: 17.1 ms/step on an A5000, det val_loss flat
+# from epoch 1 (0.06931, 0.06890, 0.06956) while train loss fell (0.080 -> 0.066). That dir is kept as
+# the timing record; this job starts all three heads fresh in train-p0.15-s0-es.
 # SUBMIT ONLY AFTER collect-main-grid has finished (1 GPU per namespace; needs its cond-p0.15 data).
 # Decisions: 2026-11-29 "Replan to Dec 10" (first training job = seed 0, all three heads at p = 0.15;
 # no separate timing job) and "Trunk boundary approved" (pretrained trunk incl. pred_proj; det W = I;
 # mixture I + N(0, 0.0065^2), logits 0; train()/eval() identical for all heads).
 #
 # What: python -m cvar.predictors.train_heads on $STABLEWM_HOME/pusht/data/main-grid-v1/cond-p0.15,
-# heads det -> mix -> flow, one run each (runs/train-p0.15-s0/<head>-p0.15-s0/). Upstream's recipe:
-# AdamW 5e-5, wd 1e-3, batch 128, clip 1.0, bf16 autocast, 100 epochs; cond-p0.15 has 438,462 windows
-# (416,763 train, 21,699 val) -> 3,255 steps/epoch, 325,500 steps per run; same data order for every head. metrics.jsonl logs GPU-synchronized seconds per step every
-# 100 steps; done.json has the median step time and a planning-shaped rollout timing
+# heads det -> mix -> flow, one run each (runs/train-p0.15-s0-es/<head>-p0.15-s0/). Upstream's optimizer
+# (AdamW 5e-5, wd 1e-3, batch 128, clip 1.0, bf16 autocast); at most 20 epochs, val every epoch (fixed
+# draws), early stop after 3 epochs without a new best val_loss, final.pt = best-val epoch's weights,
+# chosen epoch in done.json and log ("CHOSEN epoch"). cond-p0.15 has 438,462 windows (416,763 train,
+# 21,699 val; validation uses the first 20,000) -> 3,255 steps/epoch, <= 65,100 steps per run; same data
+# order for every head. metrics.jsonl logs GPU-synchronized seconds per step every 100 steps; done.json
+# has the median step time and a planning-shaped rollout timing
 # (N = 300 x S; S = 1 det, 8 mix/flow; flow 4 Euler steps), which re-sizes the other 6 runs and the
 # main grid (rerun cvar/eval/su_plan.py with the measured numbers).
 # Resume: wall-clock checkpoints every 15 min; SIGTERM or a termination warning -> checkpoint, exit 75;
 # a resubmission resumes the unfinished run and skips finished ones (done.json).
 #
-# SU ESTIMATE (medium: 1 SU/GPU-h peak, 0.5 off-peak 1 AM-4 PM Pacific). Training time is NOT
-# measured yet: results/phase0/su_plan.md extrapolates 0.68 GPU-h per det/mix run and 0.75 per flow
-# run (50 us per window from inference timings) -> 2.11 GPU-h for the 3 runs, 4.22 pessimistic (2x).
-#   + venv ~3 min + data load + model load ~2 min; x1.25 buffer
-#   => expected ~2.7 GPU-h -> 1.4 SU off-peak / 2.7 SU peak; pessimistic ~5.3 GPU-h -> 2.7 / 5.3 SU.
-#   su_plan's 0.68 GPU-h per run = 7.5 ms/step x 325,500 steps. est_hours 4.5 (pod limit ~5.8 h).
-#   Watch the first step-time lines: run hours = step_time_s x 325,500 / 3600 (flow a bit slower).
-#   If one run projects past ~2 h (> 22 ms/step), stop and re-plan.
+# SU ESTIMATE (medium: 1 SU/GPU-h peak, 0.5 off-peak 1 AM-4 PM Pacific). MEASURED 2026-11-30: det
+# 17.1 ms/step on an A5000 -> 3,255 steps = 56 s per epoch (+ ~5 s validation on 20,000 windows).
+# mix and flow are not measured; assume 17.1 ms (mix) and 1.3x = 22 ms (flow, MLP + loss on top).
+#   Worst case, no early stop (20 epochs each): det 20.3 min + mix 20.3 + flow 25.8 = 66 min
+#   Early stop (det's val was flat from epoch 1 -> stops after epoch 4; assume ~8 epochs for mix/flow):
+#     det 4 + mix 8 + flow 10 min = ~22 min
+#   + venv ~3 min + data/model load ~2 min + rollout timing ~1 min per head; x1.25 buffer
+#   => expected ~0.7 GPU-h -> 0.35 SU off-peak / 0.7 SU peak; worst case ~1.5 GPU-h -> 0.75 / 1.5 SU.
+#   est_hours 1.5 (pod limit ~5.8 h). A run that crosses 16:00 bills the rest at peak.
+#   Watch the step-time lines: if flow runs > 35 ms/step or one head's epoch takes > 2 min, tell Claude.
 #
-# CPU smoke test:  SMOKE=1 bash jobs/queue/train-heads-p015-s0.sh   (worker; collect smoke data, 3 heads x
+# CPU smoke + resume test (2026-11-30 recipe, worker, tests/train_heads_resume.sh, log runs/_bg/smoke-train-es2.log):
+#   1. SMOKE=1 job: exit 0, 3 x done.json; real smoke val -> det/mix stop after epoch 4 (chosen 1),
+#      flow after epoch 7 (chosen 4); "CHOSEN epoch" logged per head.
+#   2. Fake val 0.5,0.4,0.41,0.42,0.43 -> all 3 heads chosen epoch 2, 5 epochs run, early stop, step 25;
+#      SIGTERM after mix step 12 -> checkpoint 0.4 s later, exit 75; rerun resumes at step 12; final weights
+#      identical to the uninterrupted run AND to a run of exactly 2 epochs (final = best epoch); no ckpt/ or
+#      best.pt left. EARLYSTOP_BITEXACT_RESUME PASS.
+#   3. Job-level timeout -s TERM at 12 s: "phase train exit 75 (2.0 s after SIGTERM)", "interrupted";
+#      rerun skips det, finishes mix and flow.
+#   4. Real cond-p0.15 data: validate() twice on the same weights with RNG use in between -> identical
+#      val_loss (flow and mix), state_dict incl. BN buffers untouched. FIXED_DRAW_VAL PASS. Flow smoke on
+#      real data (5-step epochs, 256 val windows): val 2.0057 -> 1.9952 over 8 epochs, exit 0.
+# CPU smoke test (2026-11-29, 100-epoch recipe): SMOKE=1 bash jobs/queue/train-heads-p015-s0.sh (worker; 3 heads x
 #                  <= 40 steps, batch 16) -> exit 0 in 26 s, 3 x done.json. Also on the real cond-p0.15 data
 #                  (--smoke --max-steps 10): exit 0, 438,462 windows, params 11,777,390 / 12,038,326 / 12,567,854.
 #                  tests/test_heads.py 9 passed; step0_check PASS (det at step 0 = pretrained, MSE 1.592435).
-# Resume test:     tests/train_heads_resume.sh. Bit-exact: SIGTERM after mix step 9 -> checkpoint 0.4 s later,
+# Resume test (2026-11-29): tests/train_heads_resume.sh. Bit-exact: SIGTERM after mix step 9 -> checkpoint 0.4 s later,
 #                  exit 75; rerun skips det, resumes mix at step 9; final weights of all 3 heads identical
 #                  to an uninterrupted run (max diff 0). Job level: timeout -s TERM at 6/11/16/21 s ->
 #                  "phase train exit 75" + "interrupted" every time (8.3 / 3.5 / 1.9 / 2.0 s after SIGTERM;
@@ -46,10 +67,10 @@ source scripts/env.sh     # RUNS_DIR points at the main mirror's runs/, shared a
 
 SMOKE="${SMOKE:-0}"
 if [ "$SMOKE" = 1 ]; then
-  RUN_ID="smoke-job-train-heads"; DEVICE=cpu; FLAGS=(--smoke --max-steps 40)
+  RUN_ID="smoke-job-train-heads"; DEVICE=cpu; FLAGS=(--smoke)
   DATA_DIR="$RUNS_DIR/smoke-job-collect-main-grid/data"
 else
-  RUN_ID="train-p0.15-s0"; DEVICE=cuda; FLAGS=()   # fixed: a resubmission resumes this dir
+  RUN_ID="train-p0.15-s0-es"; DEVICE=cuda; FLAGS=()   # fixed: a resubmission resumes this dir
   DATA_DIR="$STABLEWM_HOME/pusht/data/main-grid-v1"
 fi
 RUN_DIR="$RUNS_DIR/$RUN_ID"
