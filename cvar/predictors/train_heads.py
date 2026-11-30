@@ -11,8 +11,14 @@ targets z[1:4]; the loss covers all 3 causal positions, as upstream's
 `(pred_emb - tgt_emb).pow(2).mean()`. Validation = episodes with ep_index % 20 == 3 (5%; the same
 episodes at every p, since episodes are paired across p).
 
-Recipe = upstream's (config/train/lewm.yaml): AdamW lr 5e-5, weight decay 1e-3, batch 128, grad clip
-1.0, bf16 autocast on CUDA (fp32 on CPU), 100 epochs (su_plan assumption; --epochs). Training seed k:
+Recipe (decision 2026-11-30, identical for all heads): upstream's optimizer (config/train/lewm.yaml:
+AdamW lr 5e-5, weight decay 1e-3, batch 128, grad clip 1.0, bf16 autocast on CUDA, fp32 on CPU), at
+most 20 epochs (--epochs), validation after every epoch, early stopping with patience 3 (--patience):
+stop once 3 consecutive epochs fail to beat the best val_loss; the final weights are the best-val
+epoch's (candidates: epochs 1.., not the step-0 weights; the step-0 val_loss is logged for comparison).
+Validation uses fixed draws: a generator re-seeded (10000 + seed) at every validation, the same val
+windows in the same order, so flow tau/eps, the flow mean's eps and anything else random are identical
+across epochs and val losses are comparable. Training seed k:
 the data order (permutation per epoch from default_rng([seed, epoch])) is the same for every head;
 head-specific randomness (mixture init noise, flow eps/tau) from a torch.Generator seeded
 (seed, head). model.train() for training steps, model.eval() for validation (decision 2026-11-29).
@@ -24,15 +30,20 @@ Per run dir <run-root>/<head>-p<p>-s<seed>/:
                  for the head's mean prediction) at step 0 and after every epoch.
   ckpt/          wall-clock checkpoints (--ckpt-every-s, default 900 s), atomic, newest kept; SIGTERM or
                  a termination warning -> checkpoint and exit 75; a rerun resumes exactly.
-  final.pt       model weights + meta when the run finishes; then ckpt/ is removed (it is only for resume).
-  done.json      timing summary (median step time, windows/s, wall time) and rollout timing.
+  best.pt        weights of the best epoch so far (atomic; part of the resume state).
+  final.pt       the best epoch's weights + meta when the run finishes; then ckpt/ and best.pt are removed.
+  done.json      chosen_epoch, best_val_loss, epochs_run, stopped_early, val_loss_step0; timing summary
+                 (median step time, windows/s, wall time) and rollout timing.
 Runs already done (done.json present) are skipped, so one job resumes across all its heads.
 Resume test hook: CVL_SIGTERM_AT_STEP=<head>:<step> sends this process a real SIGTERM after that step.
+Early-stop test hook (--smoke only): CVL_FAKE_VAL_LOSS=v1,v2,... replaces epoch k's val_loss by v_k for
+the stopping decision (smoke data has no val episodes); the real val_loss is still logged.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import signal
@@ -93,6 +104,39 @@ class Windows:
         return z[:, :HIST], a, z[:, 1:]
 
 
+class EarlyStop:
+    """Best-val tracking with patience. NaN val (no val windows) counts as an improvement: then the
+    last epoch is kept and nothing stops early."""
+
+    def __init__(self, patience: int):
+        self.patience = patience
+        self.best, self.best_epoch, self.bad, self.stopped, self.v0 = math.inf, None, 0, False, None
+
+    def update(self, epoch, vl: float) -> bool:
+        if math.isnan(vl) or vl < self.best:
+            self.best = vl if not math.isnan(vl) else self.best
+            self.best_epoch, self.bad = epoch, 0
+            return True
+        self.bad += 1
+        self.stopped = self.bad >= self.patience
+        return False
+
+    def state(self) -> dict:
+        return dict(best=self.best, best_epoch=self.best_epoch, bad=self.bad, stopped=self.stopped, v0=self.v0)
+
+    def load(self, d: dict) -> None:
+        for k, v in d.items():
+            setattr(self, k, v)
+
+
+def fake_val(epoch: int):
+    v = os.environ.get("CVL_FAKE_VAL_LOSS")
+    if not v:
+        return None
+    vals = [float(x) for x in v.split(",")]
+    return vals[epoch - 1] if 1 <= epoch <= len(vals) else None
+
+
 def head_mean(model: HeadModel, h, gen):
     if model.kind == "flow":
         return model.head.mean(h, n=8, gen=gen)
@@ -104,7 +148,7 @@ def validate(model, win, val_starts, device, seed, bs=1024):
     if len(val_starts) == 0:
         return float("nan"), float("nan")
     model.eval()
-    gen = torch.Generator(device=device).manual_seed(10_000 + seed)
+    gen = torch.Generator(device=device).manual_seed(10_000 + seed)  # fixed draws: same at every validation
     tot, mse, n = 0.0, 0.0, 0
     for i in range(0, len(val_starts), bs):
         s = val_starts[i:i + bs]
@@ -174,21 +218,26 @@ def train_one(args, head: str, Z, A, starts, is_val, lewm, device, guard: Interr
     tr = torch.as_tensor(starts[~is_val], device=device)
     va = torch.as_tensor(starts[is_val][:args.val_max], device=device)
     spe = len(tr) // args.batch_size
+    if args.epoch_steps:
+        spe = min(spe, args.epoch_steps)
     total = spe * args.epochs if args.max_steps is None else min(spe * args.epochs, args.max_steps)
 
     ckm = CheckpointManager(str(run), every_s=args.ckpt_every_s, keep=1)
     st = ckm.load_latest()
     step, epoch, it = 0, 0, 0
+    es = EarlyStop(args.patience)
     if st is not None:
         model.load_state_dict(st["model"]); opt.load_state_dict(st["opt"])
         step, epoch, it = st["step"], st["epoch"], st["it"]
+        es.load(st["es"])
         gen.set_state(st["gen"].cpu() if hasattr(st["gen"], "cpu") else st["gen"])
         restore_rng_state(st["rng"])
         print(f"[train] {run.name}: resumed at step {step} (epoch {epoch}, batch {it})", flush=True)
     meta = dict(head=head, p=args.p, seed=args.seed, params=counts, windows_train=int(len(tr)),
                 windows_val=int(is_val.sum()), steps_per_epoch=spe, total_steps=total, epochs=args.epochs,
                 batch_size=args.batch_size, lr=args.lr, wd=args.wd, clip=args.clip, device=str(device),
-                smoke=args.smoke, chunks=args.n_chunks)
+                smoke=args.smoke, chunks=args.n_chunks, patience=args.patience, val_windows_used=int(len(va)),
+                recipe="2026-11-30: <= epochs, val every epoch, early stop patience, best-val weights")
     (run / "meta.json").write_text(json.dumps(meta, indent=1))
     print(f"[train] {run.name}: {json.dumps(meta)}", flush=True)
     mlog = open(run / "metrics.jsonl", "a")
@@ -198,11 +247,32 @@ def train_one(args, head: str, Z, A, starts, is_val, lewm, device, guard: Interr
 
     def state():
         return dict(model=model.state_dict(), opt=opt.state_dict(), step=step, epoch=epoch, it=it,
-                    gen=gen.get_state(), rng=rng_state())
+                    gen=gen.get_state(), rng=rng_state(), es=es.state())
+
+    def end_of_epoch(label):
+        vl, vm = validate(model, win, va, device, args.seed)
+        fv = fake_val(epoch) if args.smoke else None
+        used = vl if fv is None else fv
+        improved = es.update(label, used)
+        if improved:
+            save_atomic(dict(model=model.state_dict(), meta=dict(epoch=label, step=step, val_loss=used)),
+                        str(run / "best.pt"))
+        rec = dict(step=step, epoch=label, wall_s=time.time() - t_start, val_loss=vl, val_mse_sum_last=vm,
+                   best_epoch=es.best_epoch, bad_epochs=es.bad)
+        if fv is not None:
+            rec["val_loss_fake"] = fv
+        log(rec)
+        print(f"[train] {run.name}: epoch {label} val_loss {vl:.5f} val_mse_sum_last {vm:.4f}"
+              + (f" (fake {fv})" if fv is not None else "")
+              + f" best epoch {es.best_epoch} bad {es.bad}/{args.patience}", flush=True)
+        if es.stopped:
+            print(f"[train] {run.name}: early stop after epoch {label}: {args.patience} epochs without "
+                  f"improvement; best epoch {es.best_epoch} (val_loss {es.best:.5f})", flush=True)
 
     t_start = time.time()
     if step == 0:
         vl, vm = validate(model, win, va, device, args.seed)
+        es.v0 = vl
         log(dict(step=0, epoch=0, wall_s=0.0, val_loss=vl, val_mse_sum_last=vm))
         print(f"[train] {run.name}: step 0 val_loss {vl:.5f} val_mse_sum_last {vm:.4f}", flush=True)
     if guard.should_stop():  # SIGTERM during setup / step-0 validation: nothing to save beyond a checkpoint
@@ -214,7 +284,7 @@ def train_one(args, head: str, Z, A, starts, is_val, lewm, device, guard: Interr
     acc = torch.zeros((), device=device)
     sync(device); t_int = time.perf_counter(); steps_int = 0
     step_times = []
-    while step < total:
+    while step < total and not es.stopped:
         perm_np = np.random.default_rng([args.seed, epoch]).permutation(len(tr))
         perm = torch.as_tensor(perm_np, device=device)
         while it < spe and step < total:
@@ -252,21 +322,29 @@ def train_one(args, head: str, Z, A, starts, is_val, lewm, device, guard: Interr
             ckm.maybe_save(state, step)
         if it >= spe:
             epoch += 1; it = 0
-            vl, vm = validate(model, win, va, device, args.seed)
-            log(dict(step=step, epoch=epoch, wall_s=time.time() - t_start, val_loss=vl, val_mse_sum_last=vm))
-            print(f"[train] {run.name}: epoch {epoch} val_loss {vl:.5f} val_mse_sum_last {vm:.4f}", flush=True)
-    if it:  # stopped mid-epoch by max_steps: validate the final weights too
-        vl, vm = validate(model, win, va, device, args.seed)
-        log(dict(step=step, epoch=epoch, wall_s=time.time() - t_start, val_loss=vl, val_mse_sum_last=vm))
+            end_of_epoch(epoch)
+    if it and not es.stopped:  # stopped mid-epoch by --max-steps: the partial epoch is a candidate too
+        end_of_epoch(round(epoch + it / spe, 3))
+    if not (run / "best.pt").exists():  # no epoch completed (total = 0): keep the current weights
+        save_atomic(dict(model=model.state_dict(), meta=dict(epoch=0, step=step, val_loss=es.v0)), str(run / "best.pt"))
+    best = torch.load(run / "best.pt", map_location=device, weights_only=False)
+    model.load_state_dict(best["model"])
+    chosen = dict(chosen_epoch=best["meta"]["epoch"], chosen_step=best["meta"]["step"],
+                  best_val_loss=best["meta"]["val_loss"], epochs_run=epoch + (round(it / spe, 3) if it else 0),
+                  stopped_early=bool(es.stopped), val_loss_step0=es.v0)
+    log(dict(step=step, epoch=epoch, **chosen))
+    print(f"[train] {run.name}: CHOSEN epoch {chosen['chosen_epoch']} (val_loss {chosen['best_val_loss']}; "
+          f"step 0 {es.v0}); ran {chosen['epochs_run']} epochs, early stop {es.stopped}", flush=True)
     S = 1 if head == "det" else args.S
     roll = time_rollout(model, device, S, N=args.rollout_N)
-    done = dict(meta, step=step, wall_s_this_pod=time.time() - t_start,
+    done = dict(meta, **chosen, step=step, wall_s_this_pod=time.time() - t_start,
                 step_time_s_median=float(np.median(step_times)) if step_times else None,
                 windows_per_s_median=float(args.batch_size / np.median(step_times)) if step_times else None,
                 rollout_s_median={"S": S, "N": args.rollout_N, "n_euler": 4, "seconds": roll})
     save_atomic(dict(model=model.state_dict(), meta=done), str(run / "final.pt"))
     (run / "done.json").write_text(json.dumps(done, indent=1))
     shutil.rmtree(run / "ckpt", ignore_errors=True)
+    (run / "best.pt").unlink(missing_ok=True)  # final.pt holds the same weights
     print(f"[train] {run.name}: done {json.dumps(done)}", flush=True)
     mlog.close()
     return 0
@@ -280,7 +358,9 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--run-root", required=True)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    ap.add_argument("--epochs", type=int, default=100)
+    ap.add_argument("--epochs", type=int, default=20)
+    ap.add_argument("--patience", type=int, default=3)
+    ap.add_argument("--epoch-steps", type=int, default=None, help="cap steps per epoch (smoke tests)")
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--lr", type=float, default=5e-5)
     ap.add_argument("--wd", type=float, default=1e-3)
@@ -291,11 +371,13 @@ def main(argv=None) -> int:
     ap.add_argument("--ckpt-every-s", type=float, default=900)
     ap.add_argument("--val-max", type=int, default=20_000)
     ap.add_argument("--max-steps", type=int, default=None)
-    ap.add_argument("--smoke", action="store_true", help="tiny CPU run: 2 epochs, batch 16, <= 30 steps")
+    ap.add_argument("--smoke", action="store_true", help="tiny CPU run: <= 8 epochs of 5 steps, batch 16")
     a = ap.parse_args(argv)
     if a.smoke:
-        a.epochs, a.batch_size, a.log_every, a.val_max, a.rollout_N = 2, 16, 5, 256, 8
-        a.max_steps = a.max_steps or 30
+        a.epochs, a.batch_size, a.log_every, a.val_max, a.rollout_N = 8, 16, 5, 256, 8
+        a.epoch_steps = a.epoch_steps or 5
+    elif os.environ.get("CVL_FAKE_VAL_LOSS"):
+        sys.exit("ERROR: CVL_FAKE_VAL_LOSS is a smoke-test hook; unset it")
     if "CVL_NCPU" in os.environ:
         torch.set_num_threads(int(os.environ["CVL_NCPU"]))
     guard = InterruptGuard()  # ONE guard for the process: a SIGTERM between runs must not be forgotten

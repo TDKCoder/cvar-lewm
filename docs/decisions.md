@@ -3,6 +3,42 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-30: Head training: <= 20 epochs, early stopping on val, best-val weights (all heads)
+
+- **Evidence (Rohan, 2026-11-30).** The 14:13 submission of `train-heads-p015-s0` (100-epoch recipe,
+  run dir `train-p0.15-s0`) ran ~3 det epochs before Rohan stopped it (pod deleted ~14:20).
+  - Measured on an A5000: **17.1 ms/step**, 2.3x su_plan's 7.5 ms. 100 epochs would be ~1.55 h per head,
+    ~4.7 h and ~4 SU for the job.
+  - det val_loss was flat from epoch 1 (0.06931, 0.06890, 0.06956) while train loss kept falling
+    (0.080 -> 0.066). We fine-tune a pretrained trunk, so 100 epochs mostly overfits.
+- **Rohan's decision. New recipe, identical for det, mix and flow and for every p (including the
+  p = 0 / 0.05 job):**
+  - At most 20 epochs, with validation after every epoch.
+  - Early stopping with patience 3: stop once 3 consecutive epochs fail to beat the best val_loss.
+  - The final weights are the best-val epoch's checkpoint.
+  - Every val loss uses fixed draws, so epochs are comparable.
+  - The chosen epoch is logged per head, and all three heads start fresh.
+- **How it is implemented** (`cvar/predictors/train_heads.py`, now the trainer's defaults
+  `--epochs 20 --patience 3`, so any job gets it):
+  - **Fixed draws:** every validation creates a new generator seeded `10000 + seed` and walks the same
+    20,000 val windows in the same order. Flow's tau and eps, the flow mean's 8 eps and the mixture
+    have identical draws at every epoch, independent of the training RNG. Checked on real data (below).
+  - **Best weights:** when an epoch's val_loss improves, its weights go to `best.pt` (atomic).
+    `final.pt` = best.pt + meta; then `ckpt/` and `best.pt` are deleted.
+  - The early-stopping state (best, best epoch, bad-epoch count) is part of the resume checkpoint.
+  - **Logged** in `done.json`, `final.pt` meta, a `metrics.jsonl` row and the log line "CHOSEN epoch":
+    chosen_epoch, best_val_loss, epochs_run, stopped_early, and val_loss_step0.
+- **Claude's choices within that (open to change):**
+  1. Candidates are epochs 1..20. The step-0 weights (pretrained-equivalent for det) are not a
+     candidate, but their val_loss is logged next to the chosen one.
+  2. "Improve" means strictly lower val_loss (no min-delta).
+  3. If the val set is empty (smoke data only), NaN counts as an improvement, so the last epoch is kept.
+- **Job:** `jobs/queue/train-heads-p015-s0.sh`, requeued with a fresh run dir `train-p0.15-s0-es`.
+  The old `train-p0.15-s0` dir stays as the timing record. SU estimate re-done from 17.1 ms/step:
+  ~0.7 GPU-h expected, 1.5 worst case (20 epochs every head); est_hours 1.5.
+- Effect on proposal: none (training length was never promised). su_plan's training items assumed
+  100 epochs at 7.5 ms/step: rerun it with the measured numbers after this job.
+
 ## 2026-11-29: Head training recipe and the choices Claude made (for Rohan's review)
 
 - Code: `cvar/predictors/heads.py` (trunk + det / mix / flow), `train_heads.py`, `step0_check.py`;
