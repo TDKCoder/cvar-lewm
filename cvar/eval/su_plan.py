@@ -1,6 +1,20 @@
-"""SU plan to the Dec 10 report (weeks C-E) from measured A30 timings (numpy + pandas; local).
+"""SU plan to the Dec 10 report (weeks C-E) from measured timings (numpy + pandas; local).
 
     .venv-analysis/bin/python cvar/eval/su_plan.py --out results/phase0/su_plan.md
+
+Since 2026-11-30 the planning and training costs come from the first training job on an RTX A5000
+(--measured-runs, default runs/train-p0.15-s0-es/<head>-p0.15-s0/done.json; `scripts/sync.sh pull
+train-p0.15-s0-es`), and assume the main grid and training also run on an A5000 (CVL_GPU=a5000):
+    rollout_s(head) = planning-shaped forward, N = 300 candidates x S samples, 5 predictor steps (no
+                      encoding): det S = 1, mix S = 8, flow S = 8 with 4 Euler steps
+    get_cost(P) = a5 + b5 P + enc, with a5, b5 through det (P = 1) and mix (P = 8), and f (velocity MLP
+                  / trunk pass) solved from flow: rollout_s(flow) = a5 + b5 x 8 (1 + 4 f)
+    enc = the A30 fit's intercept a (encoding of goal + start and fixed per-call cost, not in rollout_s):
+          an upper bound
+    training run = measured seconds per epoch (wall time incl. validation / epochs run) x epochs:
+          expected det / mix as many epochs as at p0.15 (patience stop), flow 40 (the cap);
+          pessimistic every head 40.
+Without --measured-runs it falls back to the A30 model below.
 
 Inputs (measured in smoke-eval-pusht, A30):
   results/phase0/gpu_timing.json                        get_cost medians at N = 300..4800; encode and
@@ -39,7 +53,8 @@ PAIRS, SEEDS = 100, 1               # core: seed 0 only (decision 2026-11-29)
 REF_SEEDS = 2                       # reference row: eval seeds 0 and 1 (jobs/queue/ref-pretrained-pusht.sh)
 JOB_OVERHEAD_H = (185 + 90) / 3600  # venv cold build (measured) + pod start (~1.5 min, not measured)
 STEPS_PER_COND = 494_462            # python -m cvar.data.collect --plan-only (collect-main-grid header)
-EPOCHS = 100                        # config/train/lewm.yaml trainer.max_epochs
+EPOCHS = 100                        # A30 fallback only (config/train/lewm.yaml trainer.max_epochs)
+CAP = 40                            # epoch cap (decision 2026-11-30 "Epoch cap 40 for all heads")
 WEEK_CAP = 10.0
 
 
@@ -50,9 +65,13 @@ def main() -> None:
     ap.add_argument("--n-euler", type=int, default=4)
     ap.add_argument("--mlp-frac", type=float, default=0.1, help="velocity-MLP pass / trunk pass")
     ap.add_argument("--S", type=int, default=8, help="main-grid samples per candidate")
+    ap.add_argument("--measured-runs", default="runs/train-p0.15-s0-es", help="'' = A30 fallback")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     f, ne = a.mlp_frac, a.n_euler
+    meas = None
+    if a.measured_runs and Path(a.measured_runs).is_dir():
+        meas = {h: json.load(open(Path(a.measured_runs) / f"{h}-p0.15-s0" / "done.json")) for h in ("det", "mix", "flow")}
 
     t = json.load(open(a.timing))
     N = np.array([r["N"] for r in t["get_cost"]], float)
@@ -66,6 +85,16 @@ def main() -> None:
     env_rate = t["parallel_env"]["aggregate_steps_per_s"]
     enc_rate = t["encode"]["frames_per_s"]
     t_fwd = b / (300 * 5)
+    a30 = (a0, b)
+    if meas:
+        r = {h: meas[h]["rollout_s_median"]["seconds"] for h in meas}
+        S_m = meas["mix"]["rollout_s_median"]["S"]
+        assert meas["det"]["rollout_s_median"]["S"] == 1 and meas["flow"]["rollout_s_median"]["S"] == S_m
+        b5 = (r["mix"] - r["det"]) / (S_m - 1)
+        a5 = r["det"] - b5
+        f = ((r["flow"] - a5) / (b5 * S_m) - 1) / meas["flow"]["rollout_s_median"]["n_euler"]
+        a0, b = a5 + a30[0], b5            # + encoding / fixed per-call cost (A30 intercept, upper bound)
+        ep_s = {h: meas[h]["wall_s_this_pod"] / meas[h]["epochs_run"] for h in meas}
 
     def plan_s(P):
         return ITER * (a0 + b * P)
@@ -80,6 +109,9 @@ def main() -> None:
         return sum(n_ep_per_p * ep_h(P_of(head, **kw), p, pess) for p in ps)
 
     def train_h(head, runs, pess=False):
+        if meas:
+            ep = CAP if (pess or head == "flow") else meas[head]["epochs_run"]
+            return runs * ep_s[head] * ep / 3600
         per = STEPS_PER_COND * EPOCHS * 3 * t_fwd * (1 + f if head == "flow" else 1) / 3600
         return runs * per * (2 if pess else 1)
 
@@ -88,13 +120,30 @@ def main() -> None:
         return steps / (1 / (1 / env_rate + 1 / enc_rate) if pess else env_rate) / 3600
 
     P3 = (0.0, 0.05, 0.15)
-    L = ["# SU plan to the Dec 10 report, weeks C-E (A30 timings from smoke-eval-pusht)", ""]
-    L += [f"get_cost(P) = {a0:.4f} + {b:.4f} P s (fit to P = 1..{P_meas:.0f}; max residual "
-          f"{np.abs(a0 + b * N / 300 - m).max():.4f} s). Plan call = {ITER} x get_cost(P). Plan calls per episode "
+    if meas:
+        gpu = "A5000 timings from the first training job (train-p0.15-s0-es); plan calls per episode from the A30 kick check"
+    else:
+        gpu = "A30 timings from smoke-eval-pusht"
+    L = [f"# SU plan to the Dec 10 report, weeks C-E ({gpu})", ""]
+    if meas:
+        L += [f"A5000 planning-shaped rollouts (N = 300 x S, 5 steps, no encoding): det {r['det']:.4f} s (S = 1), "
+              f"mix {r['mix']:.4f} s (S = {S_m}), flow {r['flow']:.4f} s (S = {S_m}, 4 Euler steps) -> "
+              f"a5 = {a5:.4f}, b5 = {b5:.4f} s per trunk pass, velocity MLP f = {f:.3f} of a trunk pass. "
+              f"Plus {a30[0]:.4f} s per get_cost for encoding goal + start (the A30 fit's intercept, an upper bound). "
+              f"For comparison the A30 fit: get_cost(P) = {a30[0]:.4f} + {a30[1]:.4f} P "
+              f"(P = 8: {a30[0] + 8 * a30[1]:.3f} s; A5000 model: {a0 + 8 * b:.3f} s). "
+              "The eval jobs must then run on an A5000 (CVL_GPU=a5000).",
+              f"Training, measured per epoch (wall time incl. validation / epochs run, 3,255 steps): det "
+              f"{ep_s['det']:.0f} s, mix {ep_s['mix']:.0f} s, flow {ep_s['flow']:.0f} s. Expected epochs: det "
+              f"{meas['det']['epochs_run']}, mix {meas['mix']['epochs_run']} (as at p0.15), flow {CAP} (the cap); "
+              f"pessimistic {CAP} for every head.", ""]
+    L += [f"get_cost(P) = {a0:.4f} + {b:.4f} P s" + (" (A5000 model above)" if meas else f" (fit to P = 1..{P_meas:.0f}; max residual "
+          f"{np.abs(a0 + b * N / 300 - m).max():.4f} s)") + f". Plan call = {ITER} x get_cost(P). Plan calls per episode "
           f"(kick check, pretrained LeWM): c = {c[0.0]:.2f} / {c[0.05]:.2f} / {c[0.15]:.2f} at p = 0 / 0.05 / 0.15 "
           f"(medium); non-planning time e = {e:.3f} s per episode.",
-          f"P = trunk passes per candidate: deterministic 1; mixture S; flow S x (1 + {f:g} x {ne} Euler steps) = "
-          f"{1 + f * ne:.1f} S (the velocity MLP is assumed to cost {f:g} of a trunk pass; re-time once the head exists).",
+          f"P = trunk passes per candidate: deterministic 1; mixture S; flow S x (1 + {f:.3f} x {ne} Euler steps) = "
+          f"{1 + f * ne:.2f} S (the velocity MLP costs f = {f:.3f} of a trunk pass: "
+          + ("measured on the A5000)." if meas else "assumed; re-time once the head exists)."),
           f"One (head, cost) run of the main grid = 3 p x {SEEDS} seed (seed 0) x {PAIRS} pairs = {3 * SEEDS * PAIRS} episodes. "
           "GPU-h below are before the 1.25x buffer.", ""]
 
@@ -110,7 +159,7 @@ def main() -> None:
             cells = []
             for S in (4, 8, 16):
                 P = P_of(head, S)
-                cells += [f"{P:g}", f"{eval_h(head, P3, SEEDS * PAIRS, S=S):.2f}"]
+                cells += [f"{P:.3g}", f"{eval_h(head, P3, SEEDS * PAIRS, S=S):.2f}"]
             L.append(f"| {name} | {cost} | " + " | ".join(cells) + f" | {eval_h(head, P3, SEEDS * PAIRS, True):.2f} |")
 
     def grid_h(S, pess=False):
@@ -138,11 +187,25 @@ def main() -> None:
     items = [  # week, item, GPU-h fn(pessimistic), jobs. Week C's SU expire Mon Nov 30 00:00 Pacific.
         ("C", "eviction test (pairs 50-99 kick check, killed + resumed)", lambda p: kc * (1 + p), 2),
         ("C", "collect + encode, 3 main-grid conditions", lambda p: collect_h(3, p), 1),
-        ("C", f"pretrained-LeWM reference row ({REF_SEEDS * 3 * PAIRS} ep: 3 p x eval seeds 0, 1)", ref_h, 1),
-        ("D", "train seed 0, 3 heads at p = 0.15 (3 runs; logs per-step time = the training-time measurement)",
-         lambda p: train_set(("det", "mix", "flow"), 1, p), 1),
-        ("D", "train seed 0, 3 heads at p = 0, 0.05 (6 runs; re-sized from the first job's timing)",
-         lambda p: train_set(("det", "mix", "flow"), 2, p), 2),
+        ("D", f"pretrained-LeWM reference row ({REF_SEEDS * 3 * PAIRS} ep: 3 p x eval seeds 0, 1; requeued, the Nov 29 "
+              "submission left no run dir)", ref_h, 1),
+    ]
+    if meas:
+        done_h = sum(meas[h]["wall_s_this_pod"] for h in meas) / 3600
+        items += [
+            ("D", "DONE: train seed 0, 3 heads at p = 0.15, 20-epoch cap (measured wall time, training only)",
+             lambda p: done_h, 1),
+            ("D", f"train flow p = 0.15 (rerun, cap {CAP}) + 3 heads at p = 0, 0.05 (7 runs, one job)",
+             lambda p: train_h("flow", 1, p) + train_set(("det", "mix", "flow"), 2, p), 1),
+        ]
+    else:
+        items += [
+            ("D", "train seed 0, 3 heads at p = 0.15 (3 runs; logs per-step time = the training-time measurement)",
+             lambda p: train_set(("det", "mix", "flow"), 1, p), 1),
+            ("D", "train seed 0, 3 heads at p = 0, 0.05 (6 runs; re-sized from the first job's timing)",
+             lambda p: train_set(("det", "mix", "flow"), 2, p), 2),
+        ]
+    items += [
         ("D", f"main grid, seed 0 (7 runs x 300 ep, S = {a.S})", lambda p: grid_h(a.S, p), 2),
         ("D", "calibration study H3 (CPU worker: true rollouts + head samples)", lambda p: 0.0, 0),
         ("E", "OPTIONAL if time: flow n_euler = 1 at p = 0.15, 3 costs x 100 ep (n = 4 from the main grid)", opt_h, 1),
@@ -168,13 +231,20 @@ def main() -> None:
           "Cut (decision 2026-11-29): TwoRoom, randomize_physics (drag and mass), beta sweep, S sweep,",
           "the compute-matched control, seed 1, the separate training-timing job. Not planned (neither kept nor",
           "cut; open): alpha in {0.1, 0.5}, Euler n in {2, 8}.",
-          f"Per-run training estimate: {train_h('det', 1):.2f} GPU-h (det/mixture), {train_h('flow', 1):.2f} (flow) "
-          f"on one condition ({STEPS_PER_COND:,} windows x {EPOCHS} epochs at {3 * t_fwd * 1e6:.0f} us per window): "
-          "an extrapolation from inference timings, not a measurement.",
+          (f"Per-run training estimate (A5000, measured per epoch): det {train_h('det', 1):.2f}, mix "
+           f"{train_h('mix', 1):.2f}, flow {train_h('flow', 1):.2f} GPU-h; {CAP} epochs: det {train_h('det', 1, True):.2f}, "
+           f"mix {train_h('mix', 1, True):.2f}. SU already spent (incl. the stopped and stuck submissions) is in "
+           "docs/gpu-ledger.md; this table is the plan, not the spend."
+           if meas else
+           f"Per-run training estimate: {train_h('det', 1):.2f} GPU-h (det/mixture), {train_h('flow', 1):.2f} (flow) "
+           f"on one condition ({STEPS_PER_COND:,} windows x {EPOCHS} epochs at {3 * t_fwd * 1e6:.0f} us per window): "
+           "an extrapolation from inference timings, not a measurement."),
           f"Longest single job: main grid flow runs of one seed = "
           f"{3 * eval_h('flow', P3, PAIRS, True):.1f} GPU-h pessimistic (limit 12 h).",
-          f"Caveats: P > {P_meas:.0f} extrapolates the get_cost fit; c comes from the pretrained head (a weaker head "
-          "succeeds less often, so c -> 2: the pessimistic column)."]
+          ("Caveats: the A5000 model is fit through P = 1 and 8 (flow at S = 8 is P = 8.7, measured directly); "
+           "get_cost on an A30 takes ~1.8x longer at S = 8 (1.15x for det; A30 fit); c comes from the pretrained head (a weaker head "
+           if meas else f"Caveats: P > {P_meas:.0f} extrapolates the get_cost fit; c comes from the pretrained head (a weaker head ")
+          + "succeeds less often, so c -> 2: the pessimistic column)."]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text("\n".join(L) + "\n")
     print("\n".join(L))
