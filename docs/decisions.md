@@ -3,6 +3,29 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-12-01: H3 reading conventions; main-grid analysis tools; proposed verdict rules
+
+- **H3 coverage reference = 0.753, not 0.80** (S = 32, interval [q_0.1, q_0.9] by numpy linear
+  interpolation; 0.622 at S = 8). It is the coverage of a perfectly calibrated model, by exchangeability,
+  simulated (200k trials) and confirmed on the truth itself. The spec's "target 0.8" holds only as S grows.
+  Report coverage next to this reference.
+- **Energy score:** keep the spec's V-statistic (score.py) for the reported numbers, compare only at
+  equal S (32), and give the unbiased U-statistic next to it where S differs (`results/h3/check/`).
+- **Main-grid analysis:** `analysis/main_grid.py` (+ `notebooks/main_grid.ipynb`) makes the figures and
+  the paired comparisons that `aggregate.py --diff` cannot form, because CVaR vs mean also differs in
+  alpha, and flow vs det also differs in S and n_euler. It uses the same pair-bootstrap definitions and
+  is cross-checked against aggregate.py (`analysis/check_main_grid.py`: cells exact, paired differences
+  equal aggregate's on the reference row, plain-loop recomputation). Cell numbers in EXPERIMENTS still
+  come from aggregate.py + verify_summary.py.
+- **Proposed verdict rules (Claude, for Rohan's review),** written before the full grid
+  (`docs/results-onepager.md`):
+  - supported = the stated sign with a 95% CI excluding 0;
+  - not supported = the CI excludes 0 with the opposite sign;
+  - otherwise inconclusive;
+  - "match at p = 0" = the CI of the difference lies within ±0.10 success.
+- Code freeze while the Dec 1 chain runs (Rohan): no edits under cvar/, jobs/, scripts/, tests/. The H3
+  check ran from a copy in the cluster store (`sync.sh put`, `remote.sh --no-sync`), not a tree sync.
+
 ## 2026-11-30 (late): submit_at.sh chains jobs; it deletes only pods it submitted; tonight's chain
 
 - **Chain mode (Rohan's request).** `scripts/submit_at.sh HH:MM job1 job2 ... [models] [--last-start HH:MM] [--dry-run]`:

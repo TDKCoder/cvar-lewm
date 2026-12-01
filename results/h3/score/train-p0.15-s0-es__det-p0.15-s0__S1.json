@@ -1,0 +1,29 @@
+{
+ "n_items": 62,
+ "es": 9.395370825644463,
+ "es_ci": [
+  8.550109360006546,
+  10.263283317992764
+ ],
+ "coverage": 0.0,
+ "coverage_ci": [
+  0.0,
+  0.0
+ ],
+ "spearman": NaN,
+ "spearman_ci": [
+  NaN,
+  NaN
+ ],
+ "sd_pred_mean": 0.0,
+ "sd_true_mean": 71.51542202503451,
+ "spread_ratio": 0.0,
+ "head": "det",
+ "p": 0.15,
+ "seed": 0,
+ "chosen_epoch": 2,
+ "epochs_run": 5,
+ "S": 1,
+ "ckpt": "runs/train-p0.15-s0-es/det-p0.15-s0/final.pt",
+ "es_truth_split": 5.237143687182857
+}

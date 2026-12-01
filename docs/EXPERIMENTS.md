@@ -4,6 +4,59 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-01: H3 calibration of the p = 0.15 heads (seed 0), independently checked
+
+**Question (H3):** does the planner's predicted spread track the simulator's realized spread?
+
+**Setup:**
+- Truth: `runs/h3-truth-100p` (cvar/calibration/truth.py, worker, 2026-11-30). 62 (state, 25-action plan)
+  items from the kick-check p0 episodes of pairs 0-99 (not grid pairs), 32 kicked rollouts each,
+  medium kicks. Fired rate 0.1501 per step at p = 0.15; 98.2% of rollouts had a kick.
+- Predictions: `RiskCostModel.predict_final` (the planner's own rollout, n_euler 4), noise seeded per
+  item. Scorer: `cvar/calibration/score.py` (loop on the worker, `runs/h3-score`).
+- Heads: det/mix/flow of `runs/train-p0.15-s0-es` (chosen epochs 2/5, 6/9, 20/20) and main-s0's flow
+  p0.15 (40/40, at the cap).
+- Independent check: `analysis/h3_check_worker.py` (worker; separate ES code, truth recomputed, samples
+  drawn twice) + `analysis/h3_check.py` (laptop; per-item comparison, own ranks/bootstrap, paired
+  comparisons, perfect-model references).
+
+**Commands:**
+```
+scripts/sync.sh pull "h3-score"; scripts/sync.sh pull "h3-check"
+.venv-analysis/bin/python analysis/h3_check.py --out results/h3/check      # H3_CHECK: PASS
+```
+
+**Verification:** every per-item value (ES, truth-split ES, coverage, sd_pred, sd_true) equals
+score.py's CSV to <= 1.3e-5; summaries equal; bootstrap CIs agree. c_true = ||y - z_goal||^2 to 4e-5.
+Redacted copies: `results/h3/score/`, check output `results/h3/check/`.
+
+**Results (p = 0.15, S = 32; CI = bootstrap over the 62 items):**
+
+| head | ES [CI] | 80% coverage [CI] | Spearman(sd_pred, sd_true) [CI] | spread ratio |
+|---|---|---|---|---|
+| det (S = 1) | 9.40 [8.55, 10.26] | 0 | n/a | 0 |
+| mix | 6.85 [6.18, 7.55] | 0.457 [0.405, 0.512] | 0.806 [0.686, 0.883] | 0.614 |
+| flow, 20 epochs | 7.73 [6.93, 8.59] | 0.357 [0.310, 0.405] | 0.623 [0.452, 0.759] | 0.466 |
+| flow, 40 epochs (main-s0) | 7.94 [7.09, 8.87] | 0.351 [0.297, 0.402] | 0.549 [0.366, 0.697] | 0.431 |
+| perfect model (reference) | 5.24 (truth split) | 0.753 | | 1 |
+
+Paired over items (A − B): mix − flow20: ES −0.88 [−1.27, −0.50], coverage +0.10 [+0.03, +0.17],
+Spearman +0.18 [+0.05, +0.32]. flow40 − flow20: ES +0.20 [−0.13, +0.54], Spearman −0.07 [−0.22, +0.08].
+
+**Reading notes (from the check; decision 2026-12-01):**
+- A perfectly calibrated model reaches 0.753 coverage, not 0.80, with S = 32 and the [q_0.1, q_0.9]
+  rule (0.622 at S = 8). Confirmed on the truth itself: 16 true costs cover the other 16 at 0.718
+  (0.707 expected).
+- The spec's ES (V-statistic) rises at small S: compare ES only at equal S. The unbiased versions are
+  in `results/h3/check/h3_check.csv` (floor 4.92).
+- Redrawing the model noise moves Spearman by up to 0.06 (mix 0.806 -> 0.746); the item bootstrap
+  does not include that.
+
+**Verdict:** partly supported at p = 0.15. Both stochastic heads rank items by true spread (Spearman
+0.81 and 0.62, CIs well above 0) but are under-dispersed (spread ratio 0.47-0.61; coverage 0.36-0.46 vs
+0.75). mix is better calibrated than flow on all three metrics (paired). Training flow to 40 epochs
+did not help. Pending: the p = 0 and 0.05 heads (main-s0, scored as they appear).
+
 ## 2026-11-30: Reference row, pretrained LeWM on the main-grid protocol (seeds 0 and 1, complete)
 
 **Question:** the baseline every main-grid cell is compared with. How does pretrained LeWM (det, S = 1,
