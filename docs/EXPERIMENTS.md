@@ -4,46 +4,67 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
-## 2026-11-30: Reference row, pretrained LeWM on the main-grid protocol (seed 0 complete; seed 1 partial)
+## 2026-11-30: Reference row, pretrained LeWM on the main-grid protocol (seeds 0 and 1, complete)
 
 **Question:** the baseline every main-grid cell is compared with. How does pretrained LeWM (det, S = 1,
 upstream CEM) do on pairs 100-199 at p = 0 / 0.05 / 0.15 with medium kicks?
 
 **Setup:**
-- Job `jobs/submitted/ref-pretrained-pusht.sh`, code `e7bab36`. Submitted 2026-11-30 18:14
-  (CVL_GPU=a5000, peak), on an NVIDIA RTX A5000.
-- Run dir `runs/main-ref-pretrained-pusht/reference`. Protocol: decision 2026-11-14; CRN across conditions.
-- **Incomplete:** the cluster's `~/private` hit its disk quota at ~18:26 (decisions 2026-11-30). The episode
-  log stopped at 426/600: seed 0 complete (100 pairs x 3 conditions), seed 1 at 42 pairs.
-- A resubmission resumes it. The seed-1 numbers and the pooled row will be added then.
+- Job `jobs/submitted/ref-pretrained-pusht.sh`. Run dir `runs/main-ref-pretrained-pusht/reference`.
+  Protocol: decision 2026-11-14; CRN across conditions within a seed. Both pods on an NVIDIA RTX A5000.
+- First submission 2026-11-30 18:14 (code `e7bab36`, peak): stalled at 426/600 episodes when the
+  cluster's `~/private` hit its disk quota (~18:26). Seed 0 was complete, seed 1 at 42 pairs.
+- Resubmitted 21:35 through `scripts/submit_at.sh now` (code `b0ecd93`, peak; also the live test of
+  the chain mechanics): resumed, the remaining 174 episodes, `done; failed phases: none` at 21:41.
+- 600 episodes = 100 pairs x 3 conditions x 2 eval seeds, no duplicate (condition, seed, pair) keys.
 
 **Commands:**
 ```
 scripts/sync.sh pull "main-ref-pretrained-pusht"
-.venv-analysis/bin/python .claude/skills/report-results/scripts/aggregate.py "runs/main-ref-pretrained-pusht/reference" --seeds 0 --diff p --out results/ref-pretrained-pusht/seed0
-.venv-analysis/bin/python .claude/skills/report-results/scripts/verify_summary.py "runs/main-ref-pretrained-pusht/reference" results/ref-pretrained-pusht/seed0/summary.csv
+A=.claude/skills/report-results/scripts; P=.venv-analysis/bin/python; R=runs/main-ref-pretrained-pusht/reference
+$P $A/aggregate.py "$R" --seeds 0,1 --diff p --out results/ref-pretrained-pusht/pooled
+$P $A/aggregate.py "$R" --seeds 0 --diff p --out results/ref-pretrained-pusht/seed0
+$P $A/aggregate.py "$R" --seeds 1 --diff p --out results/ref-pretrained-pusht/seed1
+$P $A/aggregate.py "$R" --seeds 0,1 --by-seed --out results/ref-pretrained-pusht/by-seed
+$P $A/verify_summary.py "$R" results/ref-pretrained-pusht/<dir>/summary.csv     # each dir
 ```
 
-**Results (seed 0, 100 pairs per cell):** VERIFY PASS (3 cells, 300 episodes, 3 paired differences;
-pair-bootstrap CIs reproduced).
+**Verification:** VERIFY PASS for pooled (3 cells, 600 episodes, 3 paired differences), seed 0
+(3 cells, 300), seed 1 (3 cells, 300, 3 paired differences) and by-seed (6 cells, 600); pair-bootstrap
+CIs reproduced.
 
-| p | success % [95% CI, pair bootstrap] | worst-10% final cost [95% CI] | kicks/step fired ; full | plan calls / episode |
+**Results, pooled over eval seeds 0 and 1 (100 pairs, 200 episodes per cell; CI = pair bootstrap):**
+
+| p | success % [95% CI] | worst-10% final cost [95% CI] | kicks/step fired ; full [95% CI] | plan calls / episode |
 |---|---|---|---|---|
-| 0 | 86.0 [79.0, 92.0] | 131.2 [63.65, 229] | 0 ; 0 | 1.29 |
-| 0.05 | 74.0 [65.0, 82.0] | 251.2 [168.7, 328.6] | 0.0467 ; 0.0363 [0.0297, 0.0432] | 1.41 |
-| 0.15 | 45.0 [35.0, 55.0] | 422.8 [362.9, 464.1] | 0.1453 ; 0.1193 [0.1075, 0.1308] | 1.64 |
+| 0 | 86.0 [79.5, 92.0] | 123.5 [67.84, 205.2] | 0 ; 0 | 1.28 |
+| 0.05 | 74.0 [67.0, 81.0] | 262.5 [193.6, 323.8] | 0.0483 ; 0.0371 [0.0318, 0.0425] | 1.40 |
+| 0.15 | 47.0 [39.5, 54.5] | 403.3 [352.1, 441.4] | 0.1482 ; 0.1203 [0.1112, 0.1291] | 1.64 |
 
-Paired over the 100 pairs (A - B):
-- p0 - p0.05: success +0.120 [+0.050, +0.200], worst-10% cost -119.9 [-182.6, -53.28].
-- p0 - p0.15: success +0.410 [+0.300, +0.520], worst-10% cost -291.6 [-358.7, -202.9].
-- p0.05 - p0.15: success +0.290 [+0.180, +0.400].
+Paired over the 100 pairs (A - B; each pair's two seeds averaged first):
+- p0 - p0.05: success +0.120 [+0.065, +0.175], worst-10% cost -139 [-207.1, -64.63].
+- p0 - p0.15: success +0.390 [+0.305, +0.475], worst-10% cost -279.8 [-340.8, -201.1].
+- p0.05 - p0.15: success +0.270 [+0.195, +0.350], worst-10% cost -140.8 [-187.6, -92.44].
+
+**Per seed (100 episodes per cell):**
+
+| p | seed 0 success % [CI] | seed 1 success % [CI] | seed 0 worst-10% | seed 1 worst-10% |
+|---|---|---|---|---|
+| 0 | 86.0 [79.0, 92.0] | 86.0 [79.0, 92.0] | 131.2 [63.65, 229] | 115.7 [68.34, 180.3] |
+| 0.05 | 74.0 [65.0, 82.0] | 74.0 [65.0, 82.0] | 251.2 [168.7, 328.6] | 273.8 [176.4, 357.5] |
+| 0.15 | 45.0 [35.0, 55.0] | 49.0 [39.0, 59.0] | 422.8 [362.9, 464.1] | 379 [307.2, 423.3] |
+
+Seed 1 paired drop p0 - p0.15: +0.370 [+0.270, +0.480] (seed 0: +0.410 [+0.300, +0.520]).
 
 **Verdict:**
-- The kicks matter on the held-out pairs as they did in the kick check. The p0 -> p0.15 drop of +0.41 is
-  close to the pairs 50-99 replication's +0.42 [+0.26, +0.58].
-- So the main grid has room for the stochastic heads and CVaR to help at p = 0.05 and 0.15 (H1, H2).
-- Plan calls per episode rise with p (1.29 -> 1.64) and match the su_plan assumptions.
-- Seed 1 is pending.
+- The two seeds agree: identical success at p0 and p0.05, 45 vs 49% at p0.15. Pooling narrows the
+  p0 -> p0.15 drop to +0.39 [+0.31, +0.48]. It also matches the pairs 50-99 kick-check replication
+  (+0.42 [+0.26, +0.58]).
+- This is the reference row for the main grid. The heads trained by main-s0 are compared with it on
+  the same pairs and the same eval seed 0 (seed-0 row above). The main-grid seed-1 runs compare with
+  the seed-1 row.
+- Fired kick rates match p (0.0483 and 0.1482 per step pooled). Plan calls per episode rise with p
+  (1.28 -> 1.64) and match the su_plan assumptions.
 
 ## 2026-11-30: First head training at p = 0.15, seed 0 (det, mix, flow; early-stopping recipe)
 
