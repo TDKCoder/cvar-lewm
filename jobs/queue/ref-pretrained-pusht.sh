@@ -5,6 +5,12 @@
 # Submit this weekend (the week's SU expire Mon Nov 16 00:00 Pacific), off-peak if possible, AFTER the
 # eviction test has ended (1 GPU per namespace). Independent of the collection hold.
 #
+# REQUEUED 2026-11-30 evening: the 2026-11-29 14:17 submission left no run dir (runs/main-ref-pretrained-pusht
+# absent on 2026-11-30), so nothing to resume; it starts fresh. Rohan submits it with CVL_GPU=a5000 after
+# deleting the training pod. Re-smoked at the requeue commit (results below the original ones). On an
+# A5000 the det plan call is ~1.15x faster than the A30 numbers below (results/phase0/su_plan.md), so
+# the estimate below is conservative.
+#
 # What: cvar/eval/closed_loop.py --phase reference = the main-grid protocol (decision 2026-11-14
 # "Main-grid eval protocol") applied to the pretrained LeWM: pairs 100-199 of our seed-0 set,
 # conditions p0 / p0.05-medium / p0.15-medium, eval seeds 0 and 1 (seed k = base seed of the kick seeds
@@ -24,6 +30,8 @@
 #                  12 episodes, kicks identical across conditions within a seed; 57/57 pytest.
 # Resume test:     SMOKE=1 timeout --foreground -s TERM 18 bash ... -> python stopped 0.4 s after SIGTERM,
 #                  phase exit 75 at 3.1 s, 6/12 logged, no stray process; rerun did the other 6, no duplicates.
+# Re-smoke 2026-11-30 (requeue commit, worker): SMOKE=1 -> exit 0 in 27 s, 12 episodes logged; full pytest
+#                  71 passed.
 # After it ends: sync.sh pull, report-results on runs/main-ref-pretrained-pusht/reference (pooled over
 # seeds, CI by bootstrap over pairs, spec section 5), kick rates per cell.
 #
