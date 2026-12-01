@@ -3,6 +3,61 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-30 (evening): Epoch cap 40 for all heads; keep the checkpoint of capped runs; one job for the rest
+
+- **Evidence: `train-heads-p015-s0`, submitted 15:28.** Numbers below are from
+  `runs/train-p0.15-s0-es/*/done.json`, A5000; det and mix were cross-checked against Rohan's log reading.
+
+  | head | chosen epoch | val_loss: chosen vs step 0 | epochs run | median step |
+  |---|---|---|---|---|
+  | det | 2 | 0.0689 vs 0.0787 | 5 (patience) | 15.7 ms |
+  | mix | 6 | 1.724 vs 2.161 | 9 (patience) | 16.1 ms |
+  | flow | 20 | 0.312 vs 1.957 | 20 (cap) | 20.0 ms |
+
+  - flow never stopped improving: val 0.684 at epoch 1, 0.355 at epoch 8, 0.323 at epoch 15, still about
+    1% per epoch.
+  - flow's mean-of-8 one-step MSE (`val_mse_sum_last`) rose 15.2 -> 16.0 from epoch 8 to 15 while the FM
+    loss fell. That is the learned spread entering the 8-sample mean (about tr(Sigma)/8). **Never use
+    that column for selection**: selection uses each head's own val_loss.
+- **Rohan's decisions:**
+  - **Cap = 40 epochs for all heads**, with the same patience 3 and the same best-val rule.
+  - det and mix at p0.15 stopped by patience well before epoch 20, so the new cap gives the same
+    result: no rerun. They are final in `runs/train-p0.15-s0-es`.
+  - flow p0.15 is rerun under the new cap.
+  - **Keep the full checkpoint (with optimizer) of any run that ends at the cap**, so it can be
+    continued later.
+  - **One job for Tue Dec 1 off-peak:** flow p0.15, plus det/mix/flow at p = 0 and p = 0.05, all with
+    the 40-epoch cap.
+  - Re-plan the main grid's SU with the A5000 rollout timings (`su_plan.py`).
+  - The reference row goes back into `jobs/queue/` tonight, to be submitted with `CVL_GPU=a5000`.
+- **Implementation:**
+  - **Trainer:** `--epochs` defaults to 40 (smoke: 8).
+    - A run that ends without a patience stop saves its full state at the cap into `ckpt/` and keeps
+      it, along with `best.pt`. `done.json` records `kept_ckpt_for_extend`.
+    - A run stopped by patience still removes `ckpt/` and `best.pt`.
+    - **`--extend --epochs <more>`** continues a capped run:
+      - It applies only when done.json says `stopped_early: false` and ckpt/ and best.pt exist.
+      - It renames `done.json` / `final.pt` to `done_e<old>.json` / `final_e<old>.pt` and resumes from
+        the cap with the early-stopping state intact.
+      - Without `--extend`, a finished run is skipped as before.
+    - The flow p0.15 run from 15:28 ended at its 20-epoch cap under the old code, which deleted its
+      checkpoint, so it cannot be extended. Hence the rerun from scratch, with the same data order and
+      seeds.
+  - **Job `jobs/queue/train-heads-s0-cap40.sh`:** run root `runs/train-s0-cap40`, phases flow p0.15,
+    then p0, then p0.05. SU: ~3.6 GPU-h expected (flow to the cap; det and mix as at p0.15), which is
+    ~1.8 SU off-peak. The worst case, all 40 epochs, exceeds the pod runtime limit; the job resumes on
+    resubmission.
+  - **Tests:** `tests/train_heads_cap40.sh` (job smoke, bit-exact `--extend` vs a straight run,
+    job-level SIGTERM). Results are in the job header.
+  - **su_plan.py:** planning cost now comes from the A5000 rollout timings.
+    - Fit through det (S = 1) and mix (S = 8); the velocity-MLP fraction f is solved from flow (0.022,
+      replacing the assumed 0.1).
+    - Per get_cost it adds the A30 fit's intercept for encoding (upper bound).
+    - Training cost uses measured seconds per epoch.
+    - Main grid at S = 8: 2.7 GPU-h, ~1.8 SU off-peak, 2.5 pessimistic. That assumes the eval jobs run
+      on an A5000; get_cost on an A30 is ~1.8x slower at S = 8.
+- Effect on proposal: none.
+
 ## 2026-11-30: Head training: <= 20 epochs, early stopping on val, best-val weights (all heads)
 
 - **Evidence (Rohan, 2026-11-30).** The 14:13 submission of `train-heads-p015-s0` (100-epoch recipe,
