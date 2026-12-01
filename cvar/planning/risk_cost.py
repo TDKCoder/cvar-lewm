@@ -68,6 +68,36 @@ class RiskCostModel(nn.Module):
         return None
 
     @torch.no_grad()
+    def predict_final(self, emb0: torch.Tensor, action_candidates: torch.Tensor) -> torch.Tensor:
+        """emb0 (B, H, D) context latents, action_candidates (B, N, T, A) -> (B, N, S, D): the S sampled
+        latents after the last prediction, exactly as get_cost rolls them out (draws one noise tensor
+        from the generator, shared over (b, n))."""
+        device = emb0.device
+        H = emb0.size(1)
+        B, N, T = action_candidates.shape[:3]
+        act_0, act_future = torch.split(action_candidates, [H, T - H], dim=2)
+        S = self.S
+        R = B * N * S                                                       # rollout index = (b, n, s)
+        emb = emb0[:, None, None].expand(B, N, S, *emb0.shape[1:]).reshape(R, *emb0.shape[1:]).clone()
+        act = act_0[:, :, None].expand(B, N, S, *act_0.shape[2:]).reshape(R, *act_0.shape[2:])
+        fut = act_future[:, :, None].expand(B, N, S, *act_future.shape[2:]).reshape(R, *act_future.shape[2:])
+        steps = T - H + 1
+        noise = self._noise(steps, device)                                  # shared over (b, n): CRN
+        self.calls_this_solve += 1
+        for t in range(steps):
+            h = self.hm.trunk(emb[:, -self.HS:], act[:, -self.HS:])[:, -1]  # (R, D)
+            if noise is None:
+                nxt = self.hm.head.sample(h)
+            else:
+                nz = noise[:, t].unsqueeze(0).expand(B * N, *noise[:, t].shape).reshape(R, *noise.shape[2:])
+                nxt = self.hm.head.sample(h, nz, n_euler=self.n_euler) if self.kind == "flow" else \
+                    self.hm.head.sample(h, nz)
+            emb = torch.cat([emb, nxt[:, None].to(emb.dtype)], 1)
+            if t < steps - 1:
+                act = torch.cat([act, fut[:, t:t + 1]], 1)
+        return emb[:, -1].reshape(B, N, S, -1)
+
+    @torch.no_grad()
     def get_cost(self, info_dict: dict, action_candidates: torch.Tensor) -> torch.Tensor:
         assert "goal" in info_dict, "goal not in info_dict"
         device = next(self.hm.parameters()).device
@@ -91,25 +121,9 @@ class RiskCostModel(nn.Module):
         init = {k: v[:, 0] for k, v in info_dict.items() if torch.is_tensor(v)}
         init["action"] = act_0[:, 0]
         emb0 = self.lewm.encode(init)["emb"]                                # (B, H, D)
-        S = self.S
-        R = B * N * S                                                       # rollout index = (b, n, s)
-        emb = emb0[:, None, None].expand(B, N, S, *emb0.shape[1:]).reshape(R, *emb0.shape[1:]).clone()
-        act = act_0[:, :, None].expand(B, N, S, *act_0.shape[2:]).reshape(R, *act_0.shape[2:])
-        fut = act_future[:, :, None].expand(B, N, S, *act_future.shape[2:]).reshape(R, *act_future.shape[2:])
-        steps = T - H + 1
-        noise = self._noise(steps, device)                                  # shared over (b, n): CRN
-        self.calls_this_solve += 1
-        for t in range(steps):
-            h = self.hm.trunk(emb[:, -self.HS:], act[:, -self.HS:])[:, -1]  # (R, D)
-            if noise is None:
-                nxt = self.hm.head.sample(h)
-            else:
-                nz = noise[:, t].unsqueeze(0).expand(B * N, *noise[:, t].shape).reshape(R, *noise.shape[2:])
-                nxt = self.hm.head.sample(h, nz, n_euler=self.n_euler) if self.kind == "flow" else \
-                    self.hm.head.sample(h, nz)
-            emb = torch.cat([emb, nxt[:, None].to(emb.dtype)], 1)
-            if t < steps - 1:
-                act = torch.cat([act, fut[:, t:t + 1]], 1)
+        final = self.predict_final(emb0, action_candidates)                 # (B, N, S, D)
+        B, N, S = final.shape[:3]
+        emb = final.reshape(B * N * S, 1, -1)
         c = (emb[:, -1] - z_goal.repeat_interleave(N * S, 0)).pow(2).sum(-1).reshape(B, N, S)
         self.last_sample_costs = c
         return reduce_costs(c, self.cost, self.alpha, self.beta)

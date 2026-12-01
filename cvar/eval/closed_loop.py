@@ -3,6 +3,8 @@
     python -m cvar.eval.closed_loop --phase upstream  --run-dir R [--pairs 10]  [--device cuda] [--smoke]
     python -m cvar.eval.closed_loop --phase kickcheck --run-dir R [--pairs 50]  [--device cuda] [--smoke]
     python -m cvar.eval.closed_loop --phase reference --run-dir R [--seeds 0 1] [--device cuda] [--smoke]
+    python -m cvar.eval.closed_loop --phase grid --run-dir R --head flow --ckpt <run>/final.pt \
+        --conditions p0.15-medium --seeds 0 --cells mean,mean+std,cvar:0.25 [--S 8] [--n-euler 4] [--beta 1]
 
 Faithful to eval.py (codebase-map section 3) except where marked DEVIATION:
   - upstream's own swm.World._evaluate_from_dataset runs each episode (reset, the _set_state /
@@ -37,6 +39,17 @@ resilience.EpisodeLog; a rerun skips finished (condition, pair) keys):
              is the base seed of both the kick seeds and the CEM seeds, so the two seeds see different
              kicks and CEM noise; within a seed every condition (and later every head and cost) sees
              the same ones. Log key (condition, seed, pair).
+  grid:      the main grid (decision 2026-11-14 protocol; plan of 2026-11-30): one trained head (final.pt =
+             best-val weights from cvar/predictors/train_heads.py) planning with RiskCostModel
+             (cvar/planning/risk_cost.py) on the same pairs, conditions and seeds as the reference row.
+             --cells lists the scores, each "cost[:alpha][@n<euler>]": mean, mean+std (beta = --beta),
+             cvar:<alpha>, and optionally @n1 for a flow cell with 1 Euler step. The deterministic head
+             has S = 1, so its plans are identical under every score: run it with --cells mean only
+             (reported in all three columns). Order: pair-major with cells innermost, so a partial run
+             stays paired across cells. CRN: CRNCEMSolver seeds the CEM noise and RiskCostModel's sample
+             noise from the same (eval seed, pair, plan call), identically in every cell and condition.
+             All grid cells of a job append to <run-dir>/grid/episodes.jsonl; log key (condition, seed,
+             pair, head, cost, alpha, n_euler, S, train_seed).
 """
 from __future__ import annotations
 
@@ -172,6 +185,52 @@ def build_policy(device: str, ecfg: dict, base_seed: int):
     return model, solver, policy
 
 
+def parse_cell(spec: str, n_euler: int) -> tuple[str, float | None, int]:
+    """'cost[:alpha][@n<k>]' -> (cost, alpha, n_euler)."""
+    if "@n" in spec:
+        spec, k = spec.split("@n")
+        n_euler = int(k)
+    alpha = None
+    if spec.startswith("cvar"):
+        alpha = float(spec.split(":")[1]) if ":" in spec else 0.25
+        spec = "cvar"
+    assert spec in ("mean", "mean+std", "cvar"), spec
+    return spec, alpha, n_euler
+
+
+def build_grid_policy(device: str, ecfg: dict, base_seed: int, args):
+    """LeWM encoder + a trained head; one RiskCostModel per cell (sharing the weights); the solver's
+    model is swapped per episode."""
+    import stable_worldmodel as swm
+    from cvar.planning.bench_cpu import eval_transform
+    from cvar.planning.crn import CRNCEMSolver
+    from cvar.planning.risk_cost import RiskCostModel
+    from cvar.predictors.heads import HeadModel
+    from cvar.utils.checkpoint import load_lewm
+
+    model = load_lewm("pusht/lewm", device)
+    model.interpolate_pos_encoding = True
+    ck = torch.load(args.ckpt, map_location="cpu", weights_only=False)
+    hm = HeadModel(model, args.head)
+    hm.load_state_dict(ck["model"])
+    hm = hm.to(device).eval()
+    meta = ck.get("meta", {})
+    assert meta.get("head", args.head) == args.head, (meta.get("head"), args.head)
+    cells = {}
+    for spec in args.cells.split(","):
+        cost, alpha, ne = parse_cell(spec, args.n_euler)
+        rc = RiskCostModel(model, hm, S=args.S, cost=cost, alpha=alpha if alpha is not None else 0.25,
+                           beta=args.beta, n_euler=ne)
+        cells[spec] = dict(rc=rc, cost=cost, alpha=alpha, beta=args.beta if cost == "mean+std" else None,
+                           S=rc.S, n_euler=ne if args.head == "flow" else None)
+    first = next(iter(cells.values()))["rc"]
+    solver = CRNCEMSolver(model=first, device=device, seed=0, base_seed=base_seed, **ecfg["cem"])
+    tf = {"pixels": eval_transform(), "goal": eval_transform()}
+    policy = swm.policy.WorldModelPolicy(solver=solver, config=swm.PlanConfig(**ecfg["plan_config"]),
+                                         process=scalers(), transform=tf)
+    return model, solver, policy, cells, meta
+
+
 def make_world(p: float, kick: str | None, ecfg: dict):
     import stable_worldmodel as swm
     import cvar.envs  # noqa: F401  (registers cvar/PushTStoch-v0)
@@ -281,7 +340,7 @@ def main(argv=None) -> int:
     from cvar.utils.resilience import EpisodeLog, InterruptGuard
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phase", choices=["upstream", "kickcheck", "reference"], required=True)
+    ap.add_argument("--phase", choices=["upstream", "kickcheck", "reference", "grid"], required=True)
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--pairs", type=int, default=None, help="default 10 (upstream) / 50 (kickcheck) / 100 (reference)")
     ap.add_argument("--pair-offset", type=int, default=None,
@@ -290,19 +349,33 @@ def main(argv=None) -> int:
     ap.add_argument("--base-seed", type=int, default=0, help="upstream / kickcheck")
     ap.add_argument("--seeds", type=int, nargs="+", default=None, help="reference: eval seeds (default 0 1)")
     ap.add_argument("--resume", default="auto", choices=["auto"], help="always resumes from episodes.jsonl")
+    ap.add_argument("--head", choices=["det", "mix", "flow"], help="grid: head kind")
+    ap.add_argument("--ckpt", help="grid: the head's final.pt")
+    ap.add_argument("--cells", default="mean,mean+std,cvar:0.25", help="grid: cost[:alpha][@n<euler>],...")
+    ap.add_argument("--conditions", nargs="+", default=None, help="grid: condition names (default all 3)")
+    ap.add_argument("--S", type=int, default=8, help="grid: samples per candidate (det: 1)")
+    ap.add_argument("--n-euler", type=int, default=4, help="grid: flow Euler steps (a cell's @n overrides)")
+    ap.add_argument("--beta", type=float, default=1.0, help="grid: mean+std weight")
     ap.add_argument("--smoke", action="store_true", help=f"2 pairs, CEM {SMOKE_CEM}")
     args = ap.parse_args(argv)
     if "CVL_NCPU" in os.environ:
         torch.set_num_threads(int(os.environ["CVL_NCPU"]))
-    ref = args.phase == "reference"
-    n = 2 if args.smoke else (args.pairs or {"upstream": 10, "kickcheck": 50, "reference": MAIN_GRID["n"]}[args.phase])
+    grid = args.phase == "grid"
+    ref = args.phase in ("reference", "grid")
+    if grid:
+        assert args.head and args.ckpt, "--phase grid needs --head and --ckpt"
+        if args.head == "det":
+            assert args.cells == "mean", "det has S = 1: run it once with --cells mean"
+    n = 2 if args.smoke else (args.pairs or {"upstream": 10, "kickcheck": 50, "reference": MAIN_GRID["n"],
+                                              "grid": MAIN_GRID["n"]}[args.phase])
     if args.pair_offset is None:
         args.pair_offset = MAIN_GRID["offset"] if ref else 0
     seeds = (args.seeds or list(MAIN_GRID["seeds"])) if ref else [args.base_seed]
     ecfg = eval_config(args.smoke)
     run = Path(args.run_dir) / args.phase
     run.mkdir(parents=True, exist_ok=True)
-    log = EpisodeLog(run / "episodes.jsonl", key=("condition", "seed", "pair") if ref else ("condition", "pair"))
+    gkey = ("condition", "seed", "pair", "head", "cost", "alpha", "n_euler", "S", "train_seed")
+    log = EpisodeLog(run / "episodes.jsonl", key=gkey if grid else ("condition", "seed", "pair") if ref else ("condition", "pair"))
     guard = InterruptGuard()
 
     if args.phase == "upstream":
@@ -310,27 +383,58 @@ def main(argv=None) -> int:
     elif args.phase == "kickcheck":
         pairs, conds = load_pairs("ours", n, "render", args.pair_offset), KICKCHECK_CONDITIONS
     else:
-        pairs, conds = load_pairs(MAIN_GRID["pair_set"], n, "render", args.pair_offset), MAIN_GRID["conditions"]
-    # seed-major, then pair-major with conditions innermost, so a partial run stays paired across conditions
-    todo = [(sd, pr, c) for sd in seeds for pr in pairs for c in conds
-            if ((c[0], sd, pr.idx) if ref else (c[0], pr.idx)) not in log.done]
-    print(f"[{args.phase}] {len(pairs)} pairs (from {args.pair_offset}) x {len(conds)} conditions x seeds {seeds}; "
-          f"{len(todo)} episodes to run ({len(log.done)} already logged); device {args.device}; cem {ecfg['cem']}", flush=True)
-    model, solver, policy = build_policy(args.device, ecfg, args.base_seed)
+        conds = MAIN_GRID["conditions"]
+        if args.conditions:
+            by = {c[0]: c for c in conds}
+            conds = [by[c] for c in args.conditions]
+        pairs = load_pairs(MAIN_GRID["pair_set"], n, "render", args.pair_offset)
+    if grid:
+        model, solver, policy, cells, meta = build_grid_policy(args.device, ecfg, args.base_seed, args)
+        train_seed = meta.get("seed")
+        if train_seed is None and args.smoke:
+            train_seed = -1
+        assert train_seed is not None, f"{args.ckpt}: no training seed in its meta"
+        if not args.smoke:
+            assert all(abs(meta.get("p", -1) - c[1]) < 1e-9 for c in conds), \
+                f"head trained at p = {meta.get('p')} but conditions {[c[0] for c in conds]}"
+
+        def ckey(c, sd, pr, cell):
+            return (c[0], sd, pr.idx, args.head, cell["cost"], cell["alpha"], cell["n_euler"], cell["S"], train_seed)
+        # seed-major, then condition, pair, cells innermost: a partial run stays paired across cells
+        todo = [(sd, pr, c, spec) for sd in seeds for c in conds for pr in pairs for spec in cells
+                if ckey(c, sd, pr, cells[spec]) not in log.done]
+    else:
+        cells = {None: None}
+        # seed-major, then pair-major with conditions innermost, so a partial run stays paired across conditions
+        todo = [(sd, pr, c, None) for sd in seeds for pr in pairs for c in conds
+                if ((c[0], sd, pr.idx) if ref else (c[0], pr.idx)) not in log.done]
+    print(f"[{args.phase}] {len(pairs)} pairs (from {args.pair_offset}) x {len(conds)} conditions x seeds {seeds}"
+          + (f" x cells {list(cells)} (head {args.head}, {args.ckpt})" if grid else "")
+          + f"; {len(todo)} episodes to run ({len(log.done)} already logged); device {args.device}; cem {ecfg['cem']}",
+          flush=True)
+    if not grid:
+        model, solver, policy = build_policy(args.device, ecfg, args.base_seed)
     worlds = {}
     for name, p, kick in conds:
         worlds[name] = make_world(p, kick, ecfg)
     current = None
-    for seed, pair, (name, p, kick) in todo:
+    for seed, pair, (name, p, kick), spec in todo:
         if current != name:
             worlds[name].set_policy(policy)  # (re)binds the policy's buffers and the solver to this world
             current = name
         solver.base_seed = seed  # CEM seeds per (seed, pair, plan call)
         kseed = kick_seed(seed, pair.uid)
         rec = base_record(pair, name, p, kick, args, kseed, ecfg, seed)
+        if grid:
+            cell = cells[spec]
+            solver.model = cell["rc"]
+            rec.update(head=args.head, cost=cell["cost"], alpha=cell["alpha"], beta=cell["beta"], S=cell["S"],
+                       n_euler=cell["n_euler"], cell=spec, train_seed=train_seed, ckpt=str(args.ckpt),
+                       chosen_epoch=meta.get("chosen_epoch"), train_p=meta.get("p"))
         rec.update(run_episode(worlds[name], policy, solver, model, pair, kseed, ecfg, args.device))
         log.append(rec)
-        print(f"[{args.phase}] {name:13s} seed {seed} pair {pair.idx:3d}: success={rec['success']} steps={rec['n_steps']} "
+        print(f"[{args.phase}] {name:13s} seed {seed} pair {pair.idx:3d}" + (f" {args.head}/{spec}" if grid else "")
+              + f": success={rec['success']} steps={rec['n_steps']} "
               f"kicks {rec['kicks_fired']}/{rec['kicks_full']} plans {rec['plan_calls']} "
               f"{rec['env_steps_between_replans']} plan {rec['plan_time_s']:.2f}s", flush=True)
         if guard.should_stop():
