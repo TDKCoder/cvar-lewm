@@ -37,7 +37,9 @@ mirror's `runs/` (via `RUNS_DIR`), so a resubmission resumes the same run direct
 4. **Measure and estimate.** From the smoke run, estimate GPU wall-clock: say how (e.g., "CPU plan
    took 4.1 s; LeWM paper reports ~48x faster planning than DINO-WM on GPU; assume 10x CPU->GPU
    speedup, so ~0.4 s/plan, 300 plans/episode -> 2 min/episode -> 100 episodes = 3.3 h"). Add a
-   25% buffer. Keep every job under 6 h of estimated time; split bigger grids into several jobs.
+   25% buffer. `submit_job.sh` sets the runtime limit to 1.25 x est_hours + 10 min (max 12 h) and
+   refuses est_hours > 11. Long chained jobs are fine when every phase resumes (decision 2026-11-30:
+   few long off-peak jobs to save pod/venv overhead); split anything that could exceed 12 h.
 5. **Class is `medium`** (24 GB): it's the only GPU class the ECE 285 workspace grants. Rate:
    1 SU/GPU-h peak, 0.5 off-peak (1 AM-4 PM Pacific). LeWM is small, so use the VRAM headroom to
    batch more CEM candidates or run several eval cells per job instead of paying pod overhead
@@ -71,6 +73,30 @@ After it finishes: tell me "job <name> finished"; I'll sync.sh pull it and run /
   the pod never started. Diagnose before suggesting a resubmit. A resubmit should resume.
 - To resubmit, move `jobs/submitted/<name>.sh` back to `jobs/queue/` (git mv) and tell Rohan.
 - Exit code 75 means "interrupted, resumable" by our convention.
+- **Pods stuck in Init (decision 2026-11-30).** One node (n54; full hostname kept out of the public repo, rule 10) fails to mount the course workspace
+  (`FailedMount ... course-workspace ... mount.nfs: No route to host` to its NFS server). The pod sits
+  in `Init:0/1`, holds the namespace's only GPU, and may bill from launch. If a job has no log ~5 min
+  after launch, ask Rohan for `kubectl get pod <pod> -o wide` + `describe`. If it's stuck: he deletes it, you
+  `git mv` the job back to the queue, he resubmits. `scripts/submit_job.sh` takes two optional
+  environment variables that are passed to launch.sh: `CVL_NODE=<node>` (`-n`, pin a node) and
+  `CVL_GPU=<model>` (`-v`, GPU model, e.g. `a5000`, `a30`). The A5000 is the measured one
+  (`results/phase0/su_plan.md`); get_cost on an A30 is ~1.8x slower at S = 8.
+- **Unattended submission: `scripts/submit_at.sh HH:MM jobs/queue/<job>.sh [model ...] [--dry-run]`**
+  (Rohan runs it, never you). It waits until HH:MM Pacific, keeping the SSH connection alive.
+  It deletes finished cvl-* GPU pods and aborts if one is Running or Pending. It submits with
+  `CVL_GPU=<model>` and checks the pod after 4 min:
+  - Running: done.
+  - Pending with `OnDemandLeaseDenied` (out of SU): stops.
+  - Otherwise: deletes the pod, moves the job back, and retries on the next model (default a5000, a30;
+    3 tries).
+  It logs to git-ignored `logs/submit_at-<job>.log`.
+- **A finished pod (Completed/Error) still holds the 1-GPU quota** (and may bill) until it is
+  deleted: tell Rohan to delete it as soon as a job ends.
+- **Storage.** `~/private` has a per-user quota (about 25 GB; `Disk quota exceeded` stopped writes on
+  2026-11-30 at 23 GB used plus our smoke runs). A job that can't write crashes or stalls.
+  - Smoke tests delete their model files when done.
+  - Every final.pt is ~50 MB, and a checkpoint with optimizer state ~150 MB. Capped runs keep both.
+  - Before a big job, check `du -sh ~/private/*` via remote.sh and leave >= 3 GB free.
 
 ## Files
 

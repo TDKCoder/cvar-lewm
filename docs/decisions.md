@@ -3,6 +3,111 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-30 (night): Replan to Thu Dec 3; chained off-peak jobs; H3 design
+
+- **Rohan's decisions.**
+  - Rohan presents results in class on **Thu Dec 3** (night). The last GPU results are due Wed Dec 2
+    evening; Thursday is slides.
+  - The budget is the binding constraint (10 SU per week, Mon-Mon; no new SU before the deadline). GPU
+    work runs off-peak (1 AM-4 PM) in a few long chained jobs.
+  - **Priorities:** (1) seed-0 main grid; (2) H3 calibration on the CPU worker; (3) seed-1 main grid;
+    (4) a small flow ablation.
+  - **Cut:** TwoRoom, the drag/mass conditions, the S and beta sweeps.
+  - **Back in the plan, cut on Nov 29:** seed 1; alpha in {0.1, 0.5} (only in the ablation);
+    flow n_euler = 1 (in the ablation, with mean and CVaR: Proposition 2 says it should behave like det).
+  - **Jobs** (`jobs/queue/`, body `jobs/lib/main_pipeline.sh`):
+    - `main-s0` (Rohan starts it Tue 01:05): train flow p0.15 at the 40-epoch cap, then det/mix/flow at
+      p0 and p0.05. Then the seed-0 grid on pairs 100-199: det once, mix and flow x {mean, mean+std
+      beta = 1, CVaR alpha = 0.25}, S = 8, n_euler = 4, CRN as in the kick check.
+    - `main-s1`: the same for seed 1 (all 9 heads).
+    - `main-s1-lite`: seed 1 at p in {0, 0.15} only, the fallback if the budget looks short Tue morning.
+    - `ablate-p015`: flow p0.15 seed 0: n_euler = 1 with mean and CVaR_0.25, plus CVaR alpha in {0.1, 0.5}.
+    - All run in order of importance: p0.15, then p0, then p0.05; flow before mix. Every phase and cell
+      resumes; a failure must not lose finished cells; est_hours <= 11.
+  - `scripts/submit_at.sh` (below) submits them unattended.
+- **Claude's choices in the jobs (open to change):**
+  1. **Per p:** one training phase (flow, det, mix: data loaded once; finished runs skipped), then eval
+     det, flow, mix. det goes first because it is the cheap baseline (~0.05 GPU-h per p) that every
+     comparison needs. A complete p0.15 row exists before p0 starts.
+  2. **Inside an eval phase:** pair-major order with cells innermost. A job cut short then still has
+     every cell on the same pairs (paired comparisons stay valid on the subset).
+  3. **main-s0 reuses det and mix p0.15** from `runs/train-p0.15-s0-es` (final by patience). Every other
+     head is trained in `runs/main-s<seed>/train`.
+  4. **`main-s1` and `main-s1-lite` share the run dir `runs/main-s1`:** either job resumes the other. If
+     lite runs first, `main-s1` later adds only p0.05.
+  5. **Seeds:** training seed k = eval seed k = the base seed of kick seeds and CEM seeds; the reference
+     row's seeds 0 and 1 match. `grid/episodes.jsonl` records `train_seed`, `ckpt` and `chosen_epoch`.
+  6. **Preflight:** each GPU job writes and deletes a 1.5 GB probe file and aborts if that fails (storage
+     incident below).
+- **H3 (Claude's design, CPU worker).**
+  - Items = (state, plan):
+    - **Source:** our seed-0 pairs 0-49 (not main-grid pairs), with the actions the pretrained LeWM
+      executed at p = 0 in the kick check.
+    - **Segment 0:** start state + first 25 actions (= its first plan, the same in every condition).
+    - **Segment 1:** the state after replaying those at p = 0 + the next 25 actions, if the episode
+      lasted 50 steps.
+  - **Truth:** 32 kicked rollouts per item at p = 0.15, 0.05 and 0 (medium kicks; seeds per item and
+    rollout). The final frame is encoded by the frozen encoder; cost = ||y - z_goal||^2 with the planner's
+    goal latent.
+  - **Prediction:** `RiskCostModel.predict_final`, the planner's own rollout (factored out of `get_cost`;
+    `tests/test_risk_cost.py` still passes). S = 32 and S = 8, noise seeded per item.
+  - **Scores per head:** energy score (and a truth-split reference: half the true outcomes predicting
+    the other half), coverage of the central 80% predicted cost interval, and Spearman of predicted vs
+    realized cost std across items. Bootstrap CIs over items.
+  - det: coverage ~0 and Spearman undefined by construction (S = 1).
+  - Code: `cvar/calibration/truth.py`, `cvar/calibration/score.py`.
+- **SU this week** (Mon Nov 30 on; the dashboard is down, so this is from the ledger).
+  - **Low, ~0.6 SU:** only running time is billed. The 14:13 run 7 min off-peak; the 15:28 run 36 min
+    (32 off-peak, 4 peak); the ref run 18:14-18:27 peak.
+  - **High, ~3.7 SU:** stuck Init pods bill from launch (13:14, 13:24 and 14:07: <= 59 min off-peak),
+    and finished pods bill until deleted (the training pod sat Completed 16:05-18:05 at peak, 2.0 SU;
+    the ref pod until ~19:00).
+  - So 6.3-9.4 SU are left.
+  - **Plans, off-peak, with the 1.25x buffer** (`results/phase0/su_plan.md`):
+    - main-s0 + main-s1 + ablate: 7.7-12.3 SU.
+    - main-s0 + main-s1-lite + ablate: 6.5-10.2 SU.
+- Effect on proposal: the final report date moves to Dec 3 (presentation). Seed 1 is back. alpha
+  {0.1, 0.5} and n_euler = 1 appear only as a small p0.15 ablation.
+
+## 2026-11-30: Pods stuck in Init on one node; CVL_NODE / CVL_GPU; submit_at.sh; storage quota
+
+- **Node fault.** Node n54 (full hostname kept out of the public repo, rule 10) fails to mount the
+  course workspace: `FailedMount`, NFS "No route to host".
+  - Pods scheduled there sit in `Init:0/1`, hold the namespace's only GPU and may bill.
+  - It hit the collect job (Nov 29 12:42), probably the Nov 29 14:17 ref launch, and the Nov 30 13:14,
+    13:24 and 14:07 training launches (n54 where checked; the ledger is annotated).
+- **Rohan added (commit caf62fb)** two optional environment variables to `scripts/submit_job.sh`,
+  passed to launch.sh:
+  - `CVL_NODE=<node>` (`-n`) pins a node.
+  - `CVL_GPU=<model>` (`-v`, e.g. `a5000`) picks the GPU model.
+  - The A5000 is what we measured (A30 get_cost is ~1.8x slower at S = 8). Recorded in the gpu-job skill.
+- **`scripts/submit_at.sh HH:MM jobs/queue/<job>.sh [models...] [--dry-run]`** (written by Claude at
+  Rohan's request; Rohan runs it, Claude never does):
+  - Checks the SSH connection.
+  - Waits until HH:MM Pacific with a keepalive every 15 min, so the shared connection doesn't idle out.
+  - Deletes Succeeded/Failed cvl-* GPU pods; aborts if one is Running or Pending.
+  - Submits with `echo y | CVL_GPU=<model> scripts/submit_job.sh`.
+  - After 4 min checks the pod:
+    - Running: done.
+    - Pending + OnDemandLeaseDenied: stop, out of SU, no retry.
+    - Otherwise: delete it, move the job back to the queue, note it in the ledger row, and retry with
+      the next model (default a5000 then a30), at most 3 tries.
+  - Logs to git-ignored `logs/submit_at-<job>.log`.
+  - Claude did not run it, not even `--dry-run` (that touches the cluster): Rohan should run `--dry-run`
+    once first.
+- **Storage incident (2026-11-30 ~18:26).** `~/private` hit its quota ("Disk quota exceeded"; ~23 GB
+  used, quota apparently ~25 GB).
+  - Most of it is not this project: `repro-project` 14 GB, `vla-project` 6.3 GB.
+  - Ours: `cvar-lewm` 2.8 GB (mostly Claude's smoke runs), `stablewm` 1.4 GB.
+  - Effects:
+    - The ref job's episode log stopped at 426/600 (18:27).
+    - The main-jobs smoke test died twice.
+  - Claude deleted its `runs/smoke-*` model files (allowed by rule 8), bringing `runs/` to 281 MB.
+  - Writes then worked only intermittently.
+  - Tonight's jobs need ~1 GB each (final.pt ~50 MB per run; capped flow runs keep ckpt + best ~200 MB).
+  - Rohan decides what to free elsewhere.
+  - Smoke tests now delete their model files when done.
+
 ## 2026-11-30 (evening): Epoch cap 40 for all heads; keep the checkpoint of capped runs; one job for the rest
 
 - **Evidence: `train-heads-p015-s0`, submitted 15:28.** Numbers below are from

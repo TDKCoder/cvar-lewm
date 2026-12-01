@@ -19,3 +19,5 @@ scripts/dsmlp.conf
 .env.*
 # host-specific details (raw pod audits, env dumps with paths): never committed
 docs/local/
+# submit_at.sh logs (node names, pod events): never committed
+logs/

@@ -112,7 +112,20 @@ doesn't beat the mean cost, H3 still answers whether JEPA predictors capture dyn
 
 ## 7. Experiment grid
 
-**Plan to the Dec 10 report (decision 2026-11-29 "Replan to Dec 10").**
+**Current plan: results presented Thu Dec 3 (decision 2026-11-30 "Replan to Thu Dec 3").**
+Last GPU results Wed Dec 2 evening; the budget (10 SU per week) is the binding constraint, so GPU work
+runs off-peak in a few long chained jobs (`jobs/queue/main-s0.sh`, `main-s1.sh`, `main-s1-lite.sh`,
+`ablate-p015.sh`). Priorities, in order:
+1. Seed-0 main grid: 3 heads x {mean, mean+std (beta = 1), CVaR_0.25} x p in {0, 0.05, 0.15}, pairs
+   100-199, S = 8, n_euler = 4 (det once, reported in all three columns), plus the reference row.
+2. H3 calibration on the CPU worker (section 5; `cvar/calibration/`).
+3. Seed-1 main grid, same protocol (fallback: p in {0, 0.15} only).
+4. A small flow ablation at p = 0.15, seed 0: n_euler = 1 with mean and CVaR_0.25 (Proposition 2: should
+   behave like det), and CVaR alpha in {0.1, 0.5}.
+Cut: TwoRoom, the drag/mass conditions, the S and beta sweeps, the compute-matched control.
+Heads: <= 40 epochs, early stopping (patience 3) on val, best-val weights (decisions 2026-11-30).
+
+**Superseded: plan to the Dec 10 report (decision 2026-11-29 "Replan to Dec 10").**
 
 Core (PushT, `randomize_physics` off): 3 heads x {mean, mean+std(beta=1), CVaR(alpha=0.25)} x
 p in {0, 0.05, 0.15}, **seed 0** (training seed 0 = eval seed 0), our pairs 100-199 (100 episodes per
@@ -143,7 +156,17 @@ Plan:
 - Pack several eval cells into one job (one pod start, one CUDA warm-up) when each cell is short.
 - Keep the running total in `docs/gpu-ledger.md`.
 
-## 9. Schedule (re-planned 2026-11-29 to a final report on Thu Dec 10)
+## 9. Schedule (re-planned 2026-11-30 to a presentation on Thu Dec 3)
+
+| When | What |
+|---|---|
+| Mon Nov 30 | First training job (det/mix/flow at p0.15, seed 0): done. Reference row (A5000). Jobs + submit_at.sh + H3 code; H3 ground truth starts on the worker |
+| Tue Dec 1, 01:05 | `main-s0` (off-peak): flow p0.15 rerun + 6 heads at p0, p0.05, then the seed-0 grid |
+| Tue Dec 1, morning | Check the budget: `main-s1` or `main-s1-lite`, then `ablate-p015`, off-peak; H3 scores as weights appear |
+| Wed Dec 2, evening | Last GPU results; report-results on everything |
+| Thu Dec 3 | Slides; presentation at night |
+
+### Superseded: schedule of 2026-11-29 (final report Thu Dec 10)
 
 UCSD's quarter ends Sat Dec 12 (finals Dec 5-12). **Plan for a final report on Thu Dec 10** until
 Rohan confirms the date. SU weeks run Mon 00:00 to Mon 00:00 Pacific with no carry-over; off-peak
