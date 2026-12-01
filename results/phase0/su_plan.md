@@ -55,3 +55,21 @@ cut; open): alpha in {0.1, 0.5}, Euler n in {2, 8}.
 Per-run training estimate (A5000, measured per epoch): det 0.07, mix 0.13, flow 0.73 GPU-h; 40 epochs: det 0.56, mix 0.59. SU already spent (incl. the stopped and stuck submissions) is in docs/gpu-ledger.md; this table is the plan, not the spend.
 Longest single job: main grid flow runs of one seed = 1.9 GPU-h pessimistic (limit 12 h).
 Caveats: the A5000 model is fit through P = 1 and 8 (flow at S = 8 is P = 8.7, measured directly); get_cost on an A30 takes ~1.8x longer at S = 8 (1.15x for det; A30 fit); c comes from the pretrained head (a weaker head succeeds less often, so c -> 2: the pessimistic column).
+
+## Dec 3 plan: the queued jobs (A5000, off-peak, x1.25 buffer)
+
+Expected = det/mix epochs as at p0.15, flow to the 40-epoch cap, plan calls per episode as the pretrained head; pessimistic = every head 40 epochs, 2 plan calls per episode. Includes pod start + venv (5 min), data/model loads (2 min per training phase, 0.5 per eval phase) and rollout timing (1 min per trained run).
+
+| job | GPU-h expected | GPU-h pessimistic | SU off-peak expected | SU off-peak pessimistic | SU if all at peak (pess.) |
+|---|---|---|---|---|---|
+| main-s0 | 5.71 | 8.78 | 3.57 | 5.49 | 10.97 |
+| main-s1 | 5.94 | 9.96 | 3.72 | 6.23 | 12.45 |
+| main-s1-lite | 4.02 | 6.67 | 2.51 | 4.17 | 8.33 |
+| ablate-p015 | 0.73 | 0.92 | 0.46 | 0.57 | 1.15 |
+
+| combination | SU off-peak: expected - pessimistic |
+|---|---|
+| main-s0 + main-s1 + ablate-p015 | 7.7 - 12.3 |
+| main-s0 + main-s1-lite + ablate-p015 | 6.5 - 10.2 |
+
+Already spent this week (Mon Nov 30 on; estimated from docs/gpu-ledger.md, the dashboard is down): 0.6 - 3.7 SU, so 6.3 - 9.4 SU are left of 10.

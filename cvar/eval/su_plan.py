@@ -66,6 +66,8 @@ def main() -> None:
     ap.add_argument("--mlp-frac", type=float, default=0.1, help="velocity-MLP pass / trunk pass")
     ap.add_argument("--S", type=int, default=8, help="main-grid samples per candidate")
     ap.add_argument("--measured-runs", default="runs/train-p0.15-s0-es", help="'' = A30 fallback")
+    ap.add_argument("--spent-low", type=float, default=None, help="SU spent this week, low estimate")
+    ap.add_argument("--spent-high", type=float, default=None, help="SU spent this week, high estimate")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     f, ne = a.mlp_frac, a.n_euler
@@ -245,6 +247,51 @@ def main() -> None:
            "get_cost on an A30 takes ~1.8x longer at S = 8 (1.15x for det; A30 fit); c comes from the pretrained head (a weaker head "
            if meas else f"Caveats: P > {P_meas:.0f} extrapolates the get_cost fit; c comes from the pretrained head (a weaker head ")
           + "succeeds less often, so c -> 2: the pessimistic column)."]
+
+    # --- Dec 3 plan (decision 2026-11-30 "Replan to Thu Dec 3"): the four queued jobs
+    if meas:
+        P2 = (0.15, 0.0)
+        PH_TRAIN, PH_EVAL, PER_RUN = 2 / 60, 0.5 / 60, 1 / 60  # data+model load, model load, rollout timing (assumed)
+
+        def job(train_fn, eval_fn, n_train_ph, n_eval_ph, n_runs):
+            def fn(pess):
+                return (train_fn(pess) + eval_fn(pess) + JOB_OVERHEAD_H + n_train_ph * PH_TRAIN
+                        + n_eval_ph * PH_EVAL + n_runs * PER_RUN)
+            return fn
+
+        def grid_ps(ps, pess):
+            return eval_h("det", ps, PAIRS, pess) + 3 * (eval_h("mix", ps, PAIRS, pess) + eval_h("flow", ps, PAIRS, pess))
+
+        jobs = {
+            "main-s0": job(lambda q: train_h("flow", 1, q) + train_set(("det", "mix", "flow"), 2, q),
+                           lambda q: grid_ps(P3, q), 3, 9, 7),
+            "main-s1": job(lambda q: train_set(("det", "mix", "flow"), 3, q), lambda q: grid_ps(P3, q), 3, 9, 9),
+            "main-s1-lite": job(lambda q: train_set(("det", "mix", "flow"), 2, q), lambda q: grid_ps(P2, q), 2, 6, 6),
+            "ablate-p015": job(lambda q: 0.0, lambda q: 2 * eval_h("flow", (0.15,), PAIRS, q, n_euler=1)
+                               + 2 * eval_h("flow", (0.15,), PAIRS, q), 0, 1, 0),
+        }
+        L += ["", "## Dec 3 plan: the queued jobs (A5000, off-peak, x1.25 buffer)", "",
+              "Expected = det/mix epochs as at p0.15, flow to the 40-epoch cap, plan calls per episode as the "
+              "pretrained head; pessimistic = every head 40 epochs, 2 plan calls per episode. Includes pod start + "
+              f"venv ({JOB_OVERHEAD_H * 60:.0f} min), data/model loads ({PH_TRAIN * 60:.0f} min per training phase, "
+              f"{PH_EVAL * 60:.1f} per eval phase) and rollout timing ({PER_RUN * 60:.0f} min per trained run).", "",
+              "| job | GPU-h expected | GPU-h pessimistic | SU off-peak expected | SU off-peak pessimistic | SU if all at peak (pess.) |",
+              "|---|---|---|---|---|---|"]
+        js = {}
+        for name, fn in jobs.items():
+            h, hp = fn(False), fn(True)
+            js[name] = (h * BUF * OFFPEAK, hp * BUF * OFFPEAK)
+            L.append(f"| {name} | {h:.2f} | {hp:.2f} | {js[name][0]:.2f} | {js[name][1]:.2f} | {hp * BUF:.2f} |")
+        combos = [("main-s0 + main-s1 + ablate-p015", ("main-s0", "main-s1", "ablate-p015")),
+                  ("main-s0 + main-s1-lite + ablate-p015", ("main-s0", "main-s1-lite", "ablate-p015"))]
+        L += ["", "| combination | SU off-peak: expected - pessimistic |", "|---|---|"]
+        for label, names in combos:
+            lo, hi = sum(js[n][0] for n in names), sum(js[n][1] for n in names)
+            L.append(f"| {label} | {lo:.1f} - {hi:.1f} |")
+        if a.spent_low is not None:
+            L += ["", f"Already spent this week (Mon Nov 30 on; estimated from docs/gpu-ledger.md, the dashboard is down): "
+                  f"{a.spent_low:.1f} - {a.spent_high:.1f} SU, so {WEEK_CAP - a.spent_high:.1f} - {WEEK_CAP - a.spent_low:.1f} "
+                  "SU are left of 10."]
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text("\n".join(L) + "\n")
     print("\n".join(L))

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # JOB-META class=medium est_hours=4.0 desc="Train flow p0.15 (rerun) + det/mix/flow at p0 and p0.05, seed 0; <= 40 epochs, early stop patience 3, best-val weights"
 #
+# SUPERSEDED 2026-11-30 night by jobs/queue/main-s0.sh (decision "Replan to Thu Dec 3"): never submitted.
+#
 # Prepared by Claude Code on 2026-11-30 (code at the commit that adds this script). For Tue Dec 1
 # OFF-PEAK (1 AM-4 PM Pacific). Decision 2026-11-30 "Epoch cap 40 for all heads".
 #
