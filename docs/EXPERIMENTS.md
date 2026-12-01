@@ -4,6 +4,93 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-11-30: Reference row, pretrained LeWM on the main-grid protocol (seed 0 complete; seed 1 partial)
+
+**Question:** the baseline every main-grid cell is compared with. How does pretrained LeWM (det, S = 1,
+upstream CEM) do on pairs 100-199 at p = 0 / 0.05 / 0.15 with medium kicks?
+
+**Setup:**
+- Job `jobs/submitted/ref-pretrained-pusht.sh`, code `e7bab36`. Submitted 2026-11-30 18:14
+  (CVL_GPU=a5000, peak), on an NVIDIA RTX A5000.
+- Run dir `runs/main-ref-pretrained-pusht/reference`. Protocol: decision 2026-11-14; CRN across conditions.
+- **Incomplete:** the cluster's `~/private` hit its disk quota at ~18:26 (decisions 2026-11-30). The episode
+  log stopped at 426/600: seed 0 complete (100 pairs x 3 conditions), seed 1 at 42 pairs.
+- A resubmission resumes it. The seed-1 numbers and the pooled row will be added then.
+
+**Commands:**
+```
+scripts/sync.sh pull "main-ref-pretrained-pusht"
+.venv-analysis/bin/python .claude/skills/report-results/scripts/aggregate.py "runs/main-ref-pretrained-pusht/reference" --seeds 0 --diff p --out results/ref-pretrained-pusht/seed0
+.venv-analysis/bin/python .claude/skills/report-results/scripts/verify_summary.py "runs/main-ref-pretrained-pusht/reference" results/ref-pretrained-pusht/seed0/summary.csv
+```
+
+**Results (seed 0, 100 pairs per cell):** VERIFY PASS (3 cells, 300 episodes, 3 paired differences;
+pair-bootstrap CIs reproduced).
+
+| p | success % [95% CI, pair bootstrap] | worst-10% final cost [95% CI] | kicks/step fired ; full | plan calls / episode |
+|---|---|---|---|---|
+| 0 | 86.0 [79.0, 92.0] | 131.2 [63.65, 229] | 0 ; 0 | 1.29 |
+| 0.05 | 74.0 [65.0, 82.0] | 251.2 [168.7, 328.6] | 0.0467 ; 0.0363 [0.0297, 0.0432] | 1.41 |
+| 0.15 | 45.0 [35.0, 55.0] | 422.8 [362.9, 464.1] | 0.1453 ; 0.1193 [0.1075, 0.1308] | 1.64 |
+
+Paired over the 100 pairs (A - B):
+- p0 - p0.05: success +0.120 [+0.050, +0.200], worst-10% cost -119.9 [-182.6, -53.28].
+- p0 - p0.15: success +0.410 [+0.300, +0.520], worst-10% cost -291.6 [-358.7, -202.9].
+- p0.05 - p0.15: success +0.290 [+0.180, +0.400].
+
+**Verdict:**
+- The kicks matter on the held-out pairs as they did in the kick check. The p0 -> p0.15 drop of +0.41 is
+  close to the pairs 50-99 replication's +0.42 [+0.26, +0.58].
+- So the main grid has room for the stochastic heads and CVaR to help at p = 0.05 and 0.15 (H1, H2).
+- Plan calls per episode rise with p (1.29 -> 1.64) and match the su_plan assumptions.
+- Seed 1 is pending.
+
+## 2026-11-30: First head training at p = 0.15, seed 0 (det, mix, flow; early-stopping recipe)
+
+**Question:** training cost on the GPU, how many epochs each head needs, and the planning-shaped
+rollout cost per CEM iteration (for the main-grid SU plan). Not an H1-H3 test.
+
+**Setup:**
+- Job `jobs/submitted/train-heads-p015-s0.sh`, run dir `runs/train-p0.15-s0-es`, code `1dcbc17`.
+  Submitted 2026-11-30 15:28, finished 16:04 with no failed phases, on an NVIDIA RTX A5000.
+- Data: `main-grid-v1/cond-p0.15` (438,462 windows: 416,763 train, 21,699 val, of which the first
+  20,000 are used). LeWM windows, upstream optimizer (AdamW 5e-5, wd 1e-3, batch 128, clip 1, bf16).
+- Recipe (decision 2026-11-30): at most 20 epochs, val every epoch with fixed draws, early stop with
+  patience 3, best-val weights.
+- Before this: a 100-epoch submission (14:13) was stopped by Rohan after ~3 det epochs (17.1 ms/step,
+  val flat), and three launches got stuck in Init (ledger).
+
+**Commands:** `scripts/sync.sh pull "train-p0.15-s0-es"`. The numbers below are read from
+`runs/train-p0.15-s0-es/<head>-p0.15-s0/{done.json,metrics.jsonl}`. They are training logs, not
+per-episode results, so the report-results verifier doesn't apply.
+
+**Results (A5000):**
+
+| head | chosen epoch | epochs run | val loss: step 0 -> chosen | one-step MSE (sum, last pos.): step 0 -> chosen | median step | wall (training) | rollout N = 300 x S, 5 steps |
+|---|---|---|---|---|---|---|---|
+| det | 2 | 5 (patience) | 0.07868 -> 0.06890 | 14.99 -> 13.15 | 15.7 ms | 252 s | 0.0196 s (S = 1) |
+| mix | 6 | 9 (patience) | 2.1611 -> 1.7240 | 15.17 -> 13.48 | 16.1 ms | 479 s | 0.1012 s (S = 8) |
+| flow | 20 (= the cap) | 20 | 1.9565 -> 0.3124 | 207.7 -> 16.58 | 20.0 ms | 1,321 s | 0.1095 s (S = 8, 4 Euler steps) |
+
+- **det:** train loss kept falling (0.0935 -> 0.0623) while val turned up after epoch 2.
+  Fine-tuning the pretrained trunk on p0.15 data overfits within a few epochs.
+- **flow never stopped improving:** val 0.684 (epoch 1) -> 0.355 (8) -> 0.323 (15) -> 0.312 (20), still
+  about 1% per epoch at the cap.
+- **flow's mean-of-8 one-step MSE rose 15.21 -> 16.58** from epoch 8 to 20 while the flow-matching loss
+  fell. With 8 samples, E||mean_8 - z||^2 = ||E X - z||^2 + tr(Sigma)/8, so a model that learns more
+  spread scores worse on this column even when its distribution improves. **That column is never used
+  for selection**; each head is selected on its own loss.
+- **Timing:** ~51-66 s per epoch (3,255 steps plus validation). A planning-shaped rollout at S = 8 costs
+  about 5x the deterministic one. The flow head's velocity network adds only 8% over the mixture's at
+  S = 8 (f = 0.022 of a trunk pass, not the 0.1 assumed).
+- On the A5000, get_cost at S = 8 is ~0.117 s vs 0.214 s from the A30 fit (`results/phase0/su_plan.md`).
+
+**Verdict:**
+- det and mix at p0.15 are final, chosen by patience well inside the cap, so the later 40-epoch cap
+  would give the same result.
+- flow p0.15 is re-trained under the 40-epoch cap (decision 2026-11-30 evening), in `main-s0`.
+- The timings re-size the Dec 3 plan (`su_plan.md`).
+
 ## 2026-11-29: Eviction test + pairs 50-99 replication; main-grid data collection
 
 **Question / hypothesis:** infrastructure, not H1-H3: (a) does a real pod deletion stop a job cleanly

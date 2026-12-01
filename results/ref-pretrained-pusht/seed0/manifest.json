@@ -1,0 +1,30 @@
+{
+  "created": "2026-11-30T18:39:43-0800",
+  "args": {
+    "patterns": [
+      "runs/main-ref-pretrained-pusht/reference"
+    ],
+    "out": "results/ref-pretrained-pusht/seed0",
+    "by_seed": false,
+    "seeds": "0",
+    "diff": [
+      "p"
+    ],
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "ci_method": "percentile bootstrap over eval pairs (pair_set, pair); per-cell stream default_rng([seed, crc32(cell key)])",
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/main-ref-pretrained-pusht/reference/episodes.jsonl",
+      "episodes": 426,
+      "sha256": "de836bdf87f55992c2061f455a77e96c6d04c821712d959cb82ab1b12b322b88"
+    }
+  ],
+  "episodes_loaded": 426,
+  "total_episodes": 300,
+  "cells": 3,
+  "diffs": 3
+}

@@ -1,0 +1,4 @@
+env,p,kick,head,cost,alpha,beta,S,n_euler,n,n_pairs,n_seeds,successes,success_rate,success_lo,success_hi,wilson_lo,wilson_hi,failure_rate,worst10_k,worst10_cost,worst10_lo,worst10_hi,mean_final_cost,plan_time_mean,n_steps,kicks_fired,kicks_full,fired_rate,full_rate,full_rate_lo,full_rate_hi
+pusht,0,,lewm-pretrained,mean,,,,,100,100,1,86,0.86,0.79,0.92,0.7786281179,0.9147365634,0.14,10,131.2281597,63.65018306,228.9565475,23.77984943,1.026275611,2907,0,0,0,0,0,0
+pusht,0.05,medium,lewm-pretrained,mean,,,,,100,100,1,74,0.74,0.65,0.82,0.6462901055,0.8159530154,0.26,10,251.150415,168.7010492,328.5527382,59.72812012,1.022065623,3253,152,118,0.04672609899,0.03627420842,0.02972651605,0.04317590198
+pusht,0.15,medium,lewm-pretrained,mean,,,,,100,100,1,45,0.45,0.35,0.55,0.3561453798,0.54755397,0.55,10,422.8350891,362.8560807,464.1221863,130.1692824,1.022590413,3916,569,467,0.1453013279,0.1192543412,0.1075037941,0.1308411764
