@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=10 desc="Seed 1: train det/mix/flow at p0.15, p0, p0.05 (cap 40); main grid pairs 100-199 (eval seed 1), p0.15 -> p0 -> p0.05"
+# JOB-META class=medium est_hours=10 run=main-s1 desc="Seed 1: train det/mix/flow at p0.15, p0, p0.05 (cap 40); main grid pairs 100-199 (eval seed 1), p0.15 -> p0 -> p0.05"
 #
 # Prepared by Claude Code on 2026-11-30 (code at the commit that adds this script). Decision 2026-11-30
 # "Replan to Thu Dec 3". Body: jobs/lib/main_pipeline.sh (phases, resume, failure handling).

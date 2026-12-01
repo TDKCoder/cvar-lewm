@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=1.0 desc="Flow ablation, p0.15, seed 0 (weights from main-s0): n_euler=1 x {mean, CVaR0.25}; CVaR alpha 0.1 and 0.5 (n_euler 4)"
+# JOB-META class=medium est_hours=1.0 run=ablate-p015 desc="Flow ablation, p0.15, seed 0 (weights from main-s0): n_euler=1 x {mean, CVaR0.25}; CVaR alpha 0.1 and 0.5 (n_euler 4)"
 #
 # Prepared by Claude Code on 2026-11-30 (code at the commit that adds this script). Decision 2026-11-30
 # "Replan to Thu Dec 3". Body: jobs/lib/main_pipeline.sh (phases, resume, failure handling).

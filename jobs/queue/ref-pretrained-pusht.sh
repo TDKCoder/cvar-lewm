@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=1.0 desc="Pretrained-LeWM reference row of the main grid: our pairs 100-199 x p 0/0.05/0.15 (medium) x eval seeds 0,1 (600 ep)"
+# JOB-META class=medium est_hours=1.0 run=main-ref-pretrained-pusht desc="Pretrained-LeWM reference row of the main grid: our pairs 100-199 x p 0/0.05/0.15 (medium) x eval seeds 0,1 (600 ep)"
 #
 # Prepared by Claude Code on 2026-11-14; code at commit 2868aa1 (this script is committed right after).
 # Submit this weekend (the week's SU expire Mon Nov 16 00:00 Pacific), off-peak if possible, AFTER the
@@ -10,6 +10,11 @@
 # deleting the training pod. Re-smoked at the requeue commit (results below the original ones). On an
 # A5000 the det plan call is ~1.15x faster than the A30 numbers below (results/phase0/su_plan.md), so
 # the estimate below is conservative.
+#
+# REQUEUED AGAIN 2026-11-30 ~20:40: the 18:15 run (A5000) stalled at 426/600 episodes when ~/private hit
+# its quota (env.txt has no "done" line; the pod was gone by 20:30). Rohan freed ~6.5 GB. The
+# resubmission resumes runs/main-ref-pretrained-pusht (174 episodes left, ~10 min + venv). First job
+# of tonight's chain: scripts/submit_at.sh 01:05 ref -> main-s0 -> ablate-p015 -> main-s1-lite.
 #
 # What: cvar/eval/closed_loop.py --phase reference = the main-grid protocol (decision 2026-11-14
 # "Main-grid eval protocol") applied to the pretrained LeWM: pairs 100-199 of our seed-0 set,

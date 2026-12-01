@@ -81,17 +81,27 @@ After it finishes: tell me "job <name> finished"; I'll sync.sh pull it and run /
   environment variables that are passed to launch.sh: `CVL_NODE=<node>` (`-n`, pin a node) and
   `CVL_GPU=<model>` (`-v`, GPU model, e.g. `a5000`, `a30`). The A5000 is the measured one
   (`results/phase0/su_plan.md`); get_cost on an A30 is ~1.8x slower at S = 8.
-- **Unattended submission: `scripts/submit_at.sh HH:MM jobs/queue/<job>.sh [model ...] [--dry-run]`**
-  (Rohan runs it, never you). It waits until HH:MM Pacific, keeping the SSH connection alive.
-  It deletes finished cvl-* GPU pods and aborts if one is Running or Pending. It submits with
-  `CVL_GPU=<model>` and checks the pod after 4 min:
-  - Running: done.
-  - Pending with `OnDemandLeaseDenied` (out of SU): stops.
-  - Otherwise: deletes the pod, moves the job back, and retries on the next model (default a5000, a30;
-    3 tries).
-  It logs to git-ignored `logs/submit_at-<job>.log`.
+- **Unattended submission and chains: `scripts/submit_at.sh HH:MM|now job1.sh [job2.sh ...] [model ...] [--last-start HH:MM] [--dry-run]`**
+  (Rohan runs it, never you, not even `--dry-run`). Decision 2026-11-30 (late).
+  - Every job in a chain needs `run=<RUN_ID>` in its `# JOB-META` line (its status file is
+    `runs/<RUN_ID>/env.txt`); put it there when you write the job.
+  - It waits until HH:MM Pacific (15-min keepalive), submits job1 with `CVL_GPU=<model>` and checks
+    the pod after 4 min: Running -> go on; Pending + `OnDemandLeaseDenied` -> delete, requeue, stop
+    (out of SU); anything else -> delete, requeue, retry on the next model (a5000, a30; 3 tries).
+  - Then it polls every 5 min until the pod is Succeeded/Failed, deletes it, reads the env.txt lines
+    written since the submission, and submits the next job only if they say
+    `done; failed phases: none` and the pod Succeeded.
+  - It stops (remaining jobs stay in jobs/queue/, the reason is in the log and the ledger row) on failed
+    phases, ABORT / interrupted / no done line, lease denial, the `--last-start` time (default 12:00
+    Pacific) passing before the next job, or a lost SSH connection.
+  - **It deletes only the `cvl-<job>` pods it submitted itself, never `cvl-worker` and never a pod it
+    found.** If a cvl-* GPU pod it did not submit exists when a job is due, it stops: Rohan deletes it.
+  - So a job written for a chain must end its env.txt with `=== <date> done; failed phases: <list|none>`
+    and exit non-zero on failures (jobs/lib/main_pipeline.sh and ref-pretrained-pusht.sh do).
+  - Logs: git-ignored `logs/submit_at-<date>-<time>.log`. Test: `bash tests/submit_at_sim.sh` (local,
+    fake cluster). After a chain, commit the job moves and the ledger notes it wrote.
 - **A finished pod (Completed/Error) still holds the 1-GPU quota** (and may bill) until it is
-  deleted: tell Rohan to delete it as soon as a job ends.
+  deleted: tell Rohan to delete it as soon as a job ends (submit_at.sh deletes the ones it submitted).
 - **Storage.** `~/private` has a per-user quota (about 25 GB; `Disk quota exceeded` stopped writes on
   2026-11-30 at 23 GB used plus our smoke runs). A job that can't write crashes or stalls.
   - Smoke tests delete their model files when done.

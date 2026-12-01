@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=9 desc="Seed 0: train flow p0.15 (cap 40) + det/mix/flow p0, p0.05; main grid pairs 100-199, det + mix/flow x {mean, mean+std, CVaR0.25}, p0.15 -> p0 -> p0.05"
+# JOB-META class=medium est_hours=9 run=main-s0 desc="Seed 0: train flow p0.15 (cap 40) + det/mix/flow p0, p0.05; main grid pairs 100-199, det + mix/flow x {mean, mean+std, CVaR0.25}, p0.15 -> p0 -> p0.05"
 #
 # Prepared by Claude Code on 2026-11-30 (code at the commit that adds this script). Decision 2026-11-30
 # "Replan to Thu Dec 3". Body: jobs/lib/main_pipeline.sh (phases, resume, failure handling).
@@ -13,7 +13,8 @@
 # SU (results/phase0/su_plan.md; A5000 timings from train-p0.15-s0-es; medium = 0.5 SU/h off-peak):
 #   expected 5.7 GPU-h -> 3.6 SU off-peak with the 1.25x buffer (2.9 without); pessimistic (every head
 #   40 epochs, 2 plan calls per episode) 8.8 GPU-h -> 5.5 SU. Started 01:05 it ends ~06:50 (pess. ~09:55).
-#   est_hours 9 -> runtime limit 11.4 h. Submit: scripts/submit_at.sh 01:05 jobs/queue/main-s0.sh
+#   est_hours 9 -> runtime limit 11.4 h. Submitted by the chain
+#   scripts/submit_at.sh 01:05 ref-pretrained-pusht main-s0 ablate-p015 main-s1-lite (after the ref resume)
 #
 # CPU smoke + resume tests (worker, 2026-11-30 18:43-18:51, tests/main_jobs_smoke.sh, log runs/_bg/smoke-main3.log;
 #   smoke data, 2 pairs, CEM 30 x 3, heads trained <= 8 epochs of 5 steps):

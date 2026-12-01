@@ -3,6 +3,42 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-11-30 (late): submit_at.sh chains jobs; it deletes only pods it submitted; tonight's chain
+
+- **Chain mode (Rohan's request).** `scripts/submit_at.sh HH:MM job1 job2 ... [models] [--last-start HH:MM] [--dry-run]`:
+  - submits job1 at HH:MM Pacific; for each next job it polls every 5 min until the previous pod is
+    Succeeded/Failed (kubectl: Completed/Error), deletes that pod, and submits the next one with the
+    same rules (4-min check; Init/FailedMount -> delete, requeue, next model, at most 3 tries).
+  - **Stops (and logs why) when:** the previous job's env.txt shows failed phases; a lease is denied
+    (out of SU); it is past `--last-start` (default 12:00 Pacific) when the next job would start; the
+    shared SSH connection is gone (or 3 pod queries in a row fail).
+  - **Claude's additions, for review:** it also stops when the previous job did not finish (ABORT,
+    "interrupted", no "done" line, or pod Failed): starting the next job would leave a gap, and a
+    resubmission resumes the unfinished one. A pod that is already Failed at the 4-min check with an
+    ABORT or failed phases is not retried on another GPU model (another GPU doesn't fix a quota or
+    data problem). On a lease denial the Pending pod is deleted and the job requeued (before, it was
+    left Pending), so nothing can start unattended later. The last job is waited for and deleted too.
+  - Only lines of `runs/<RUN_ID>/env.txt` written after the submission are read (line count noted
+    before submitting), so an older run's "done" line never counts. Each job's JOB-META line now
+    carries `run=<RUN_ID>`; the script refuses a job without it.
+- **Pod deletion rule (Rohan, after deleting cvl-worker by accident at 20:28).** The script deletes
+  only `cvl-<job>` pods it submitted itself in that run, never `cvl-worker` and never a pod it finds:
+  the old "delete Succeeded/Failed cvl-* pods before submitting" step is gone. If any cvl-* GPU pod it
+  did not submit exists when a job is due, the chain stops and says so. Rohan deletes strays himself.
+- **Tests:** `tests/submit_at_sim.sh` (local, no cluster: fake kubectl/ssh/submit_job) covers a clean
+  3-job chain, failed phases, Init retry on the next model, lease denial, a stray pod (kept), SSH loss,
+  the time cutoff, a crash with only an old "done" line, an interrupt, an abort before the 4-min
+  check, the dry run, and a missing run=. 30/30 pass. Claude did not run the script against the
+  cluster.
+- **Tonight (Rohan):** `01:05 ref-pretrained-pusht -> main-s0 -> ablate-p015 -> main-s1-lite`. The
+  ablation goes before seed 1 (cheap; seed 1 is what the budget may not cover); lite, not full, given
+  6.3-9.4 SU left. Expected ends (header estimates, raw GPU-h): ref ~01:20, main-s0 ~07:10, ablate
+  ~07:55, lite ~12:00. Pessimistic: main-s0 ~10:15, ablate ~11:15, lite starts ~11:20 (< 12:00) and
+  runs to ~18:00, i.e. ~2 h at the peak rate (from 16:00).
+- **Worker.** cvl-worker was deleted at 20:28 (by accident) while the H3 score loop ran; Claude
+  restarted it at 20:30 and relaunched the loop (`runs/_bg/h3-score2.log`, 20-min rescans for 11.5 h,
+  until ~08:05; finished score files are skipped).
+
 ## 2026-11-30 (night): Replan to Thu Dec 3; chained off-peak jobs; H3 design
 
 - **Rohan's decisions.**
