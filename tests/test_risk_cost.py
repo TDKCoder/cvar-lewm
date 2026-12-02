@@ -105,3 +105,71 @@ def test_crn_solver_drives_the_noise(lewm):
 
     a, b, c = plan(712), plan(712), plan(713)
     assert torch.equal(a, b) and not torch.equal(a, c)
+
+
+def _old_predict_final(rc, emb0, cand):
+    """The rollout loop as it was before kappa existed (kept here so kappa = 1 is compared with the old code, not with itself)."""
+    B, N, T = cand.shape[:3]
+    H, S, R = emb0.size(1), rc.S, B * N * rc.S
+    act_0, act_future = torch.split(cand, [H, T - H], dim=2)
+    emb = emb0[:, None, None].expand(B, N, S, *emb0.shape[1:]).reshape(R, *emb0.shape[1:]).clone()
+    act = act_0[:, :, None].expand(B, N, S, *act_0.shape[2:]).reshape(R, *act_0.shape[2:])
+    fut = act_future[:, :, None].expand(B, N, S, *act_future.shape[2:]).reshape(R, *act_future.shape[2:])
+    steps = T - H + 1
+    noise = rc._noise(steps, emb0.device)
+    for t in range(steps):
+        h = rc.hm.trunk(emb[:, -rc.HS:], act[:, -rc.HS:])[:, -1]
+        if noise is None:
+            nxt = rc.hm.head.sample(h)
+        else:
+            nz = noise[:, t].unsqueeze(0).expand(B * N, *noise[:, t].shape).reshape(R, *noise.shape[2:])
+            nxt = rc.hm.head.sample(h, nz, n_euler=rc.n_euler) if rc.kind == "flow" else rc.hm.head.sample(h, nz)
+        emb = torch.cat([emb, nxt[:, None].to(emb.dtype)], 1)
+        if t < steps - 1:
+            act = torch.cat([act, fut[:, t:t + 1]], 1)
+    return emb[:, -1].reshape(B, N, S, -1)
+
+
+def _head(lewm, kind):
+    if kind == "flow":
+        return perturbed_flow(lewm)
+    m = HeadModel(lewm, kind, torch.Generator().manual_seed(1))
+    return m
+
+
+@needs_ckpt
+@pytest.mark.parametrize("kind", ["det", "mix", "flow"])
+def test_kappa_one_is_bit_for_bit_the_old_rollout(lewm, kind):
+    m, g = _head(lewm, kind), torch.Generator().manual_seed(3)
+    emb0, cand = torch.randn(1, 1, 192, generator=g), torch.randn(1, 3, 5, 10, generator=g)
+    for rc in (RiskCostModel(lewm, m, S=8), RiskCostModel(lewm, m, S=8, kappa=1.0)):
+        rc.begin_solve(11)
+        new = rc.predict_final(emb0, cand)
+        rc.begin_solve(11)
+        with torch.no_grad():
+            old = _old_predict_final(rc, emb0, cand)
+        assert torch.equal(new, old)
+
+
+@needs_ckpt
+@pytest.mark.parametrize("kind", ["mix", "flow"])
+def test_kappa_scales_one_step_spread_exactly_and_keeps_the_mean(lewm, kind):
+    m, g = _head(lewm, kind), torch.Generator().manual_seed(4)
+    emb0, cand = torch.randn(1, 1, 192, generator=g), torch.randn(1, 3, 1, 10, generator=g)   # T = H = 1: a single rollout step
+    out = {}
+    for k in (1.0, 2.5):
+        rc = RiskCostModel(lewm, m, S=8, kappa=k)
+        rc.begin_solve(5)
+        out[k] = rc.predict_final(emb0, cand)
+    a, b = out[1.0], out[2.5]
+    assert torch.allclose(a.mean(2), b.mean(2), atol=1e-4)
+    assert torch.allclose(b - b.mean(2, keepdim=True), 2.5 * (a - a.mean(2, keepdim=True)), atol=1e-4)
+    assert not torch.allclose(a, b)
+
+
+@needs_ckpt
+def test_kappa_does_nothing_for_the_deterministic_head(lewm):
+    m, g = HeadModel(lewm, "det"), torch.Generator().manual_seed(6)
+    emb0, cand = torch.randn(1, 1, 192, generator=g), torch.randn(1, 3, 5, 10, generator=g)
+    a, b = RiskCostModel(lewm, m, S=8).predict_final(emb0, cand), RiskCostModel(lewm, m, S=8, kappa=2.5).predict_final(emb0, cand)
+    assert torch.equal(a, b)

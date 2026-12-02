@@ -131,3 +131,15 @@ def test_parse_cell_suffixes():
     assert parse_cell("mean@s32@n2", 4, 8) == ("mean", None, 2, 32)
     with pytest.raises(ValueError):
         parse_cell("cvar:0.25@x3", 4, 8)
+
+
+def test_parse_kappa_suffix():
+    from cvar.eval.closed_loop import parse_cell, parse_kappa
+
+    assert parse_kappa("mean") == parse_kappa("cvar:0.25@s32") == parse_kappa("mean@n1") == 1.0
+    assert parse_kappa("mean@k1.5") == 1.5 and parse_kappa("cvar:0.25@s32@k2") == 2.0
+    assert parse_cell("cvar:0.25@k2.5", 4, 8) == ("cvar", 0.25, 4, 8)      # @k leaves the other fields alone
+    assert parse_cell("mean@n1@k1.5@s32", 4, 8) == ("mean", None, 1, 32)
+    for bad in ("mean@k0", "mean@k-1", "mean@kx", "mean@z3"):
+        with pytest.raises(ValueError):
+            parse_cell(bad, 4, 8)

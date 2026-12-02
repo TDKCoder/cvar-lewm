@@ -28,6 +28,13 @@ After each rollout step the samples of a candidate are pushed away from their me
     calibrated spread.
   - P1 note: mean is expected cost, which includes tr Sigma, so mean@k also charges spread more.
 
+**Amendment 1 (Claude, 2026-12-02 after the first sweep, before any finer run; the plan above is unchanged).** The planned grid
+{1, 1.5, 2, 2.5, 3} was run first. By the written rule, both heads get **kappa = 1** (mix: ratio 0.61 at kappa 1, 2.44 at 1.5; flow: 0.43 and
+1.67), so job A would only repeat cells we already have. The grid is too coarse because the scaling compounds over the 5 rollout
+steps. Change: a second, finer grid {1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45}; the same rule (ratio closest to 1, ties the smaller)
+is applied to both grids together. It uses the H3 items only (pairs 0-97, not the test pairs 100-199); no planning result was looked at.
+Full tables: `results/h3/kappa/`. Rohan can reject this before submitting.
+
 **Job B, p015-more-pairs (lower priority, for the final report, not the talk).** Eval only, p0.15, seed-0 and seed-1 weights, on
 fresh pairs (not used in training, validation, H3 or kick calibration). Cells: det mean; mix {mean, mean+std, CVaR_0.25}; flow
 {mean, mean+std, CVaR_0.25}.

@@ -186,15 +186,24 @@ def build_policy(device: str, ecfg: dict, base_seed: int):
     return model, solver, policy
 
 
+def parse_kappa(spec: str) -> float:
+    """The @k<kappa> suffix of a cell ('mean@k1.5' -> 1.5); 1.0 (off) without one."""
+    ks = [x[1:] for x in spec.split("@")[1:] if x.startswith("k")]
+    assert len(ks) <= 1, spec
+    return float(ks[0]) if ks else 1.0
+
+
 def parse_cell(spec: str, n_euler: int, S: int = 8) -> tuple[str, float | None, int, int]:
-    """'cost[:alpha][@n<k>][@s<S>]' -> (cost, alpha, n_euler, S). Without a suffix the run's --n-euler /
-    --S apply, so every pre-existing cell spec parses as before."""
+    """'cost[:alpha][@n<k>][@s<S>][@k<kappa>]' -> (cost, alpha, n_euler, S). Without a suffix the run's --n-euler /
+    --S apply, so every pre-existing cell spec parses as before. @k<kappa> is read by parse_kappa."""
     spec, *suffixes = spec.split("@")
     for x in suffixes:
         if x.startswith("n") and x[1:].isdigit():
             n_euler = int(x[1:])
         elif x.startswith("s") and x[1:].isdigit():
             S = int(x[1:])
+        elif x.startswith("k") and float(x[1:]) > 0:
+            pass
         else:
             raise ValueError(f"bad cell suffix @{x}")
     alpha = None
@@ -227,9 +236,9 @@ def build_grid_policy(device: str, ecfg: dict, base_seed: int, args):
     for spec in args.cells.split(","):
         cost, alpha, ne, S = parse_cell(spec, args.n_euler, args.S)
         rc = RiskCostModel(model, hm, S=S, cost=cost, alpha=alpha if alpha is not None else 0.25,
-                           beta=args.beta, n_euler=ne)
+                           beta=args.beta, n_euler=ne, kappa=parse_kappa(spec))
         cells[spec] = dict(rc=rc, cost=cost, alpha=alpha, beta=args.beta if cost == "mean+std" else None,
-                           S=rc.S, n_euler=ne if args.head == "flow" else None)
+                           S=rc.S, n_euler=ne if args.head == "flow" else None, kappa=parse_kappa(spec))
     first = next(iter(cells.values()))["rc"]
     solver = CRNCEMSolver(model=first, device=device, seed=0, base_seed=base_seed, **ecfg["cem"])
     tf = {"pixels": eval_transform(), "goal": eval_transform()}
@@ -358,7 +367,7 @@ def main(argv=None) -> int:
     ap.add_argument("--resume", default="auto", choices=["auto"], help="always resumes from episodes.jsonl")
     ap.add_argument("--head", choices=["det", "mix", "flow"], help="grid: head kind")
     ap.add_argument("--ckpt", help="grid: the head's final.pt")
-    ap.add_argument("--cells", default="mean,mean+std,cvar:0.25", help="grid: cost[:alpha][@n<euler>][@s<S>],...")
+    ap.add_argument("--cells", default="mean,mean+std,cvar:0.25", help="grid: cost[:alpha][@n<euler>][@s<S>][@k<kappa>],...")
     ap.add_argument("--conditions", nargs="+", default=None, help="grid: condition names (default all 3)")
     ap.add_argument("--S", type=int, default=8, help="grid: samples per candidate (det: 1)")
     ap.add_argument("--n-euler", type=int, default=4, help="grid: flow Euler steps (a cell's @n overrides)")
@@ -382,6 +391,9 @@ def main(argv=None) -> int:
     run = Path(args.run_dir) / args.phase
     run.mkdir(parents=True, exist_ok=True)
     gkey = ("condition", "seed", "pair", "head", "cost", "alpha", "n_euler", "S", "train_seed")
+    use_k = grid and any(parse_kappa(c) != 1.0 for c in args.cells.split(","))   # kappa enters the key only then
+    if use_k:
+        gkey += ("kappa",)
     log = EpisodeLog(run / "episodes.jsonl", key=gkey if grid else ("condition", "seed", "pair") if ref else ("condition", "pair"))
     guard = InterruptGuard()
 
@@ -406,7 +418,7 @@ def main(argv=None) -> int:
                 f"head trained at p = {meta.get('p')} but conditions {[c[0] for c in conds]}"
 
         def ckey(c, sd, pr, cell):
-            return (c[0], sd, pr.idx, args.head, cell["cost"], cell["alpha"], cell["n_euler"], cell["S"], train_seed)
+            return (c[0], sd, pr.idx, args.head, cell["cost"], cell["alpha"], cell["n_euler"], cell["S"], train_seed) + ((cell["kappa"],) if use_k else ())
         # seed-major, then condition, pair, cells innermost: a partial run stays paired across cells
         todo = [(sd, pr, c, spec) for sd in seeds for c in conds for pr in pairs for spec in cells
                 if ckey(c, sd, pr, cells[spec]) not in log.done]
@@ -438,6 +450,8 @@ def main(argv=None) -> int:
             rec.update(head=args.head, cost=cell["cost"], alpha=cell["alpha"], beta=cell["beta"], S=cell["S"],
                        n_euler=cell["n_euler"], cell=spec, train_seed=train_seed, ckpt=str(args.ckpt),
                        chosen_epoch=meta.get("chosen_epoch"), train_p=meta.get("p"))
+            if use_k:
+                rec["kappa"] = cell["kappa"]
         rec.update(run_episode(worlds[name], policy, solver, model, pair, kseed, ecfg, args.device))
         log.append(rec)
         print(f"[{args.phase}] {name:13s} seed {seed} pair {pair.idx:3d}" + (f" {args.head}/{spec}" if grid else "")

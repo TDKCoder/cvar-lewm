@@ -12,7 +12,7 @@ replaced by a HeadModel (cvar/predictors/heads.py) and each candidate rolled out
 
 Common random numbers (spec section 4): the noise of one get_cost call (= one CEM iteration) is drawn
 once, (S, steps, ...), and shared by all N candidates (and all B envs); it is redrawn at the next call.
-`begin_solve(seed)` seeds it; CRNCEMSolver.solve calls it with its per-(pair, plan call) seed, so every
+`kappa` (default 1 = off) scales the samples' spread after every rollout step. `begin_solve(seed)` seeds the noise; CRNCEMSolver.solve calls it with its per-(pair, plan call) seed, so every
 head, cost and p sees the same noise sequence for a pair and plan call. Noise per head: flow eps ~ N(0, I)
 (192-d per sample and step), mixture u ~ U[0, 1) (one per sample and step), deterministic none (S = 1).
 """
@@ -42,7 +42,8 @@ def reduce_costs(c: torch.Tensor, cost: str, alpha: float = 0.25, beta: float = 
 
 class RiskCostModel(nn.Module):
     def __init__(self, lewm: nn.Module, head_model: nn.Module, S: int = 8, cost: str = "mean",
-                 alpha: float = 0.25, beta: float = 1.0, n_euler: int = 4, history_size: int = 3):
+                 alpha: float = 0.25, beta: float = 1.0, n_euler: int = 4, history_size: int = 3,
+                 kappa: float = 1.0):
         super().__init__()
         assert cost in COSTS, cost
         self.lewm = lewm.eval().requires_grad_(False)
@@ -50,6 +51,7 @@ class RiskCostModel(nn.Module):
         self.kind = head_model.kind
         self.S = 1 if self.kind == "det" else int(S)
         self.cost, self.alpha, self.beta, self.n_euler, self.HS = cost, alpha, beta, n_euler, history_size
+        self.kappa = float(kappa)          # spread scale: 1 = off (that code path is untouched)
         self.gen: torch.Generator | None = None
         self.calls_this_solve = 0
 
@@ -92,6 +94,10 @@ class RiskCostModel(nn.Module):
                 nz = noise[:, t].unsqueeze(0).expand(B * N, *noise[:, t].shape).reshape(R, *noise.shape[2:])
                 nxt = self.hm.head.sample(h, nz, n_euler=self.n_euler) if self.kind == "flow" else \
                     self.hm.head.sample(h, nz)
+            if self.kappa != 1.0 and S > 1:  # z_s <- zbar + kappa (z_s - zbar), zbar = mean over this candidate's S samples
+                z = nxt.reshape(B * N, S, -1)
+                zbar = z.mean(1, keepdim=True)
+                nxt = (zbar + self.kappa * (z - zbar)).reshape(R, -1)
             emb = torch.cat([emb, nxt[:, None].to(emb.dtype)], 1)
             if t < steps - 1:
                 act = torch.cat([act, fut[:, t:t + 1]], 1)

@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 B_DEFAULT = 10_000
-KEEP = ["env", "p", "kick", "head", "cost", "alpha", "beta", "S", "n_euler", "seed", "train_seed",
+KEEP = ["env", "p", "kick", "head", "cost", "alpha", "beta", "S", "n_euler", "kappa", "seed", "train_seed",
         "pair_set", "pair", "success", "final_cost", "phase", "n_steps", "kicks_fired", "kicks_full"]
 MAIN_SCORES = ["mean", "mean+std", "cvar0.25"]
 # House style (report-results skill): deterministic = gray, mixture = blue, flow = orange, in every figure
@@ -76,6 +76,8 @@ def score_label(r) -> str:
         s += f"@n{int(r['n_euler'])}"
     if r["head"] != "det" and "S" in r and not pd.isna(r["S"]) and int(r["S"]) != 8:
         s += f"@S{int(r['S'])}"
+    if "kappa" in r and not pd.isna(r["kappa"]) and float(r["kappa"]) != 1.0:
+        s += f"@k{float(r['kappa']):g}"
     return s
 
 
