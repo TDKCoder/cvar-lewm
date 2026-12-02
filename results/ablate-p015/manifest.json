@@ -1,0 +1,28 @@
+{
+  "created": "2026-12-02T05:03:32-0800",
+  "args": {
+    "patterns": [
+      "runs/ablate-p015/grid"
+    ],
+    "out": "results/ablate-p015",
+    "by_seed": false,
+    "seeds": "0",
+    "diff": [],
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "ci_method": "percentile bootstrap over eval pairs (pair_set, pair); per-cell stream default_rng([seed, crc32(cell key)])",
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/ablate-p015/grid/episodes.jsonl",
+      "episodes": 500,
+      "sha256": "fdc3cbff83937b1fdcc8d914bacb5a43cbe8ba0d54d19bf208f9b13cd27f39c6"
+    }
+  ],
+  "episodes_loaded": 500,
+  "total_episodes": 500,
+  "cells": 5,
+  "diffs": 0
+}

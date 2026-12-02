@@ -4,6 +4,52 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-02: Ablation, p0.15, seed 0 (ablate-p015), compared with the predictions
+
+**What ran.** 500 episodes: 5 cells x pairs 100-199 at p = 0.15, eval seed 0, S = 8 unless "@S32". The job ran
+01:05-04:29 and ended with `done; failed phases: none`. (The chain's check failed once at 03:26 and it stopped by
+mistake; see the ledger.) `VERIFY: PASS` (5 cells, 500 episodes). The paired numbers were recomputed by separate
+code: PASS. Predictions: the entry "Predictions for ablate-p015 and seed 1" (commit 8b9f676, plus the addendum).
+
+**Resolution, as written before.** 100 pairs per cell. The paired interval is about +-0.10, so only gaps of about 0.12
+or more can show. Smaller gaps in the predicted direction are "consistent with", not confirmed. Measured half-widths:
+0.065 to 0.11.
+
+| read-out | A | B | success A / B | change in success [95% CI] | change in worst-10% cost [95% CI] |
+|---|---|---|---|---|---|
+| P2 | flow mean@n1 | det mean | 35 / 45 | -0.10 [-0.21, +0.01] | +52 [-4, +104] |
+| P2 | flow CVaR@n1 | flow mean@n1 | 34 / 35 | -0.01 [-0.10, +0.08] | +18 [-6, +46] |
+| P2 | flow mean@n1 | flow mean (n = 4) | 35 / 39 | -0.04 [-0.12, +0.04] | -4 [-34, +32] |
+| P2 | flow CVaR@n1 | flow CVaR_0.25 (n = 4) | 34 / 33 | +0.01 [-0.06, +0.08] | +12 [-19, +53] |
+| P3 | flow CVaR_0.25@S32 | flow CVaR_0.25@S8 | 35 / 33 | +0.02 [-0.06, +0.10] | -3 [-32, +33] |
+| P3 | flow CVaR_0.25@S32 | flow mean@S8 | 35 / 39 | -0.04 [-0.12, +0.03] | -0 [-28, +27] |
+| P3 | mix CVaR_0.25@S32 | mix CVaR_0.25@S8 | 44 / 44 | +0.00 [-0.09, +0.09] | -10 [-70, +53] |
+| P3 | mix CVaR_0.25@S32 | mix mean@S8 | 44 / 49 | -0.05 [-0.13, +0.03] | -38 [-87, +28] |
+| P3 | flow CVaR_0.5@S8 | flow mean@S8 | 33 / 39 | -0.06 [-0.13, +0.00] | +3 [-22, +28] |
+| P3 | flow CVaR_0.5@S8 | flow CVaR_0.25@S8 | 33 / 33 | +0.00 [-0.07, +0.07] | -0 [-10, +11] |
+
+Table: `results/ablate-p015/readout_diffs.csv`. Figures: `results/ablate-p015/figs/`.
+
+**The read-outs, one by one, as they were written.**
+- **P2, "flow mean@n1 lands near det (45%)":** it got 35%, 10 points below det, -0.10 [-0.21, +0.01]. Not near det in
+  the point estimate. The CI covers 0 and the gap is under the 0.12 we can see, so this is not confirmed.
+- **P2, "flow cvar@n1 matches flow mean@n1":** 34% vs 35%, -0.01 [-0.10, +0.08]. Consistent with the prediction. Per the
+  addendum, the samples do not collapse at n = 1, so the match is not evidence that they do.
+- **P2, "if cvar@n1 and mean@n1 differ by a lot, report that as a finding":** they do not differ by a lot.
+- **P3, "if CVaR@S32 beats CVaR@S8 (flow 33%, mix 44%) and reaches the S = 8 mean (flow 39%, mix 49%), estimator noise was
+  hiding the risk signal":** no. Flow: 35% vs 33%, +0.02 [-0.06, +0.10], 4 points below the mean. Mix: 44% vs 44%,
+  0.00 [-0.09, +0.09], 5 below the mean.
+- **P3, "if CVaR@S32 is about the same as CVaR@S8, neither bias nor noise explains H2":** this is the case we got. By the
+  rule as written, what is left is the heads' narrow spread (H3) or that risk aversion doesn't pay here. Limit: the CIs
+  still allow a gain of up to +0.09 (mix) or +0.10 (flow), so "about the same" is "no gain we can see", not "proved equal".
+- **P3, "flow CVaR_0.5@S8 should sit between flow mean (39%) and CVaR_0.25 (33%) if noise is the story":** it is 33%,
+  equal to CVaR_0.25, not between. Not support for noise, and the 6-point gap to the mean, -0.06 [-0.13, +0.00], is below
+  what we can see.
+- **Seed 1:** pending (main-s1-lite is running). Pooled reporting as promised, whatever it shows.
+
+**Verdict.** Nothing here supports the noise explanation of H2; all gaps are below the resolution. Kick exposure is
+comparable: realized full-kick rate 0.121-0.126 per step, CIs overlap (`results/ablate-p015/summary.csv`).
+
 ## 2026-12-01 (evening): H3 vs flow Euler steps (read-out written before the run)
 
 Rohan asked for a sweep over the number of Euler steps on the flow head, CPU worker only, no GPU. **No

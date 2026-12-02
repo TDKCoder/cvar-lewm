@@ -153,7 +153,7 @@ Figure (exists): `results/main-s0/figs/forest_worst10.png`.
 
 Figure (to make): coverage and spread ratio per head × p, with the perfect-model line at 0.75 / 1.
 
-## 10. Ablation and seed 1: predictions written before the results (numbers TBD, run tonight)
+## 10. Ablation and seed 1: predictions written before the results (ablation in; seed 1 running)
 
 - **Resolution:** 100 pairs, paired CI about ±0.10, so only gaps of about 0.12 or more can show. Smaller
   gaps in the predicted direction are "consistent with", not confirmed.
@@ -169,9 +169,16 @@ Figure (to make): coverage and spread ratio per head × p, with the perfect-mode
 - **Seed 1:** mix mean+std − det at p0.15 (seed 0: +0.08 [−0.03, +0.19]) is reported pooled over both
   seeds, whatever seed 1 shows.
 
-Source: `docs/EXPERIMENTS.md`, "Predictions for ablate-p015 and seed 1 (written before the results)".
+- **What came out (p0.15, 100 pairs; every gap is below the 0.12 we can see):**
+  - flow mean@n1 is 35%, not near det (45%): -0.10 [-0.21, +0.01]. cvar@n1 vs mean@n1: 34 vs 35, -0.01 [-0.10, +0.08].
+  - S = 32 did not help CVaR: flow 35 vs 33 (+0.02 [-0.06, +0.10]), mix 44 vs 44 (0.00 [-0.09, +0.09]). Neither reaches
+    the S = 8 mean (39, 49). By the written rule, neither bias nor noise explains H2.
+  - flow CVaR_0.5 is 33%, not between 39% and 33%.
+
+Source: `docs/EXPERIMENTS.md`, "Predictions for ablate-p015 and seed 1 (written before the results)" and
+"Ablation, p0.15, seed 0 (ablate-p015)".
 Results: `results/ablate-p015/`, `analysis/main_grid.py --ablate`.
-Figure (to make tomorrow): `ablation_cells.png` with the predicted ranges marked, `ablation_forest_success.png`.
+Figures (exist): `results/ablate-p015/figs/ablation_cells.png`, `ablation_forest_success.png`.
 
 ## 11. What worked, what didn't, why (our reading)
 
@@ -217,4 +224,4 @@ Figure: none (or a 3-row summary table).
 | 5 | val loss vs epoch, per head and p | `runs/main-s0/train/*/metrics.jsonl`, `runs/train-p0.15-s0-es/*/metrics.jsonl` |
 | 9 | coverage and spread ratio per head × p, perfect-model reference | `results/h3/check/h3_check.csv` |
 | 3, 9 | spread ratio vs Euler steps n (exists) | `results/h3/euler/spread_vs_euler.png` |
-| 10 | ablation cells + forest | `analysis/main_grid.py --ablate` after tonight's job |
+| 10 | ablation cells + forest (exist) | `results/ablate-p015/figs/` |

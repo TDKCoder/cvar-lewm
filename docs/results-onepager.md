@@ -74,13 +74,15 @@ because the predicted spread is too narrow?).
 
 | cell | success | worst-10% | Δ vs same head's mean, S = 8 (success; worst-10%) |
 |---|---|---|---|
-| flow mean@n1 | TBD | TBD | TBD |
-| flow cvar0.25@n1 | TBD | TBD | TBD |
-| flow cvar0.5 | TBD | TBD | TBD |
-| flow cvar0.25@S32 | TBD | TBD | TBD (and vs cvar0.25 at S = 8) |
-| mix cvar0.25@S32 | TBD | TBD | TBD (and vs cvar0.25 at S = 8) |
+| flow mean@n1 | 35 | 402 | -0.04 [-0.12, +0.04]; -4 |
+| flow cvar0.25@n1 | 34 | 420 | vs flow mean@n1: -0.01 [-0.10, +0.08] |
+| flow cvar0.5 | 33 | 409 | -0.06 [-0.13, +0.00]; +3 |
+| flow cvar0.25@S32 | 35 | 406 | -0.04 [-0.12, +0.03]; vs S = 8 CVaR: +0.02 [-0.06, +0.10] |
+| mix cvar0.25@S32 | 44 | 353 | -0.05 [-0.13, +0.03]; vs S = 8 CVaR: +0.00 [-0.09, +0.09] |
 
-Ablation verdict: TBD (tonight's chain).
+Ablation verdict: more samples (S = 32) did not help CVaR, so the predictions' noise explanation of H2 is not
+supported. All gaps are below the 0.12 resolution. flow mean@n1 got 35%, not near det's 45% (-0.10 [-0.21, +0.01]).
+Source: `results/ablate-p015/readout_diffs.csv` (EXPERIMENTS 2026-12-02).
 
 ## H3: predicted spread tracks realized spread
 
