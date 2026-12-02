@@ -115,12 +115,12 @@ def figure(r: pd.DataFrame, out: Path) -> None:
         ax.set_xlabel("Euler steps n"); ax.spines[["top", "right"]].set_visible(False); ax.grid(axis="y", color="#e6e6e6", lw=0.6); ax.set_axisbelow(True)
     for p in (0.05, 0.15):
         d = r[(r.p == p) & (r.run == main_run[p])]
-        axs[0].errorbar(d.n, d.spread, yerr=[d.spread - d.spread_lo, d.spread_hi - d.spread], color=col[p], marker="o", ms=6, lw=2, capsize=2, label=f"flow, p = {p:g}")
+        axs[0].errorbar(d.n * (0.97 if p == 0.05 else 1.03), d.spread, yerr=[d.spread - d.spread_lo, d.spread_hi - d.spread], color=col[p], marker="o", ms=6, lw=2, elinewidth=1, capsize=2, label=f"flow, p = {p:g}")
     axs[0].plot(list(TOY), list(TOY.values()), color="#777777", marker="s", ms=6, lw=1.5, ls=":", label="1-D toy (exact field)")
     axs[0].set_ylabel("predicted spread / true spread"); axs[0].set_ylim(-0.03, 1.15); axs[0].legend(frameon=False, loc="lower right")
     axs[0].set_title("p = 0.05 and 0.15 (1 = perfect spread)", fontsize=10)
     d = r[(r.p == 0) & (r.run == main_run[0.0])]
-    axs[1].errorbar(d.n, d.spread, yerr=[d.spread - d.spread_lo, d.spread_hi - d.spread], color=col[0.0], marker="o", ms=6, lw=2, capsize=2)
+    axs[1].errorbar(d.n, d.spread, yerr=[d.spread - d.spread_lo, d.spread_hi - d.spread], color=col[0.0], marker="o", ms=6, lw=2, elinewidth=1, capsize=2)
     axs[1].set_ylim(bottom=0); axs[1].set_title("p = 0 (true spread is almost 0)", fontsize=10)
     fig.tight_layout()
     for e in ("png", "pdf"):

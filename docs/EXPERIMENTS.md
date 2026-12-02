@@ -35,7 +35,51 @@ bug).
 **Caveats.** The toy is one step in 1-D with the exact field. Here it is a 5-step rollout of a learned
 field, measured by the spread of the final *cost*, so only the shape (rise, then flat or not) compares.
 
-**Results:** (filled in after the run)
+**Results** (2026-12-01 ~20:37; `results/h3/euler/`, table `euler_steps.md`, figure `spread_vs_euler.png`).
+The n = 4 check passed: every predicted cost is identical to H3 (difference 0). A second, separate
+script recomputed the whole table and agreed to 1 part in a million.
+
+Spread ratio = predicted spread / true spread (1 is perfect). Coverage: 0.753 is perfect.
+
+| p | n | spread ratio [CI] | coverage | energy score |
+|---|---|---|---|---|
+| 0.05 | 1 | 0.36 [0.27, 0.46] | 0.261 | 6.26 |
+| 0.05 | 2 | 0.33 [0.25, 0.43] | 0.257 | 6.25 |
+| 0.05 | 4 | 0.40 [0.31, 0.51] | 0.314 | 6.11 |
+| 0.05 | 8 | 0.47 [0.37, 0.60] | 0.339 | 5.96 |
+| 0.05 | 16 | 0.51 [0.40, 0.64] | 0.365 | 5.86 |
+| 0.05 | 32 | 0.53 [0.42, 0.66] | 0.383 | 5.81 |
+| 0.15 | 1 | 0.27 [0.22, 0.34] | 0.196 | 8.40 |
+| 0.15 | 2 | 0.33 [0.27, 0.40] | 0.272 | 8.26 |
+| 0.15 | 4 | 0.43 [0.36, 0.51] | 0.351 | 7.94 |
+| 0.15 | 8 | 0.49 [0.42, 0.56] | 0.385 | 7.74 |
+| 0.15 | 16 | 0.52 [0.45, 0.59] | 0.391 | 7.62 |
+| 0.15 | 32 | 0.53 [0.46, 0.61] | 0.396 | 7.55 |
+| 0 | 1 | 9.75 [6.78, 14.72] | 0.339 | 4.46 |
+| 0 | 2 | 7.88 [5.50, 11.78] | 0.335 | 4.71 |
+| 0 | 4 | 7.61 [5.33, 11.36] | 0.397 | 4.75 |
+| 0 | 8 | 8.24 [5.81, 12.29] | 0.397 | 4.66 |
+| 0 | 16 | 9.19 [6.54, 13.65] | 0.399 | 4.57 |
+| 0 | 32 | 9.75 [6.96, 14.44] | 0.386 | 4.52 |
+
+(20-epoch p = 0.15 flow: 0.33 / 0.37 / 0.47 / 0.53 / 0.56 / 0.57.) Paired over the same 62 items, spread
+at n = 32 minus n = 8: +0.055 [+0.042, +0.072] (p0.05), +0.046 [+0.039, +0.054] (p0.15). n = 32 minus n = 4:
++0.129 (p0.05), +0.103 (p0.15): the steps close about a fifth of the gap to 1. The energy score improves
+from n = 4 to n = 32 (paired, CIs below 0) at every p.
+
+**Verdict.**
+- **n = 1 is NOT near zero:** 0.27 at p0.15, 0.36 at p0.05. So the learned field still changes with
+  the starting noise at tau = 0, while P2's best possible field would not. The finding: the trained network
+  does not match P2's field. (At p0.05, n = 1 is even a little above n = 2.)
+- **The spread flattens, it does not climb to 1.** p0.15: flat from n = 8 (0.49 -> 0.53), about 0.5 of
+  the truth at n = 32. p0.05: 0.47 -> 0.53, just over Claude's 0.05 "flat" line (0.055), so by that rule "in
+  between"; by Rohan's rule it is still the "flattens near 0.5" case. Neither is close to 1. So the learned
+  field is the main cause of the narrow spread, and the number of steps is a smaller part.
+- **p = 0: the guess was wrong.** Small n does not move the spread toward the truth. The least
+  over-spread is n = 4 (7.6x); n = 1 and n = 32 are both 9.75x.
+- **Warning for tonight's P2 cells:** P2 says cvar@n1 = mean@n1 *if* samples collapse. Here they do not
+  collapse (spread ratio 0.27-0.36), so a difference between the two would not be a surprise. The predictions
+  above are unchanged and were written before this result.
 
 ## 2026-12-01 (evening): Predictions for ablate-p015 and seed 1 (written before the results)
 

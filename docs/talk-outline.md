@@ -44,12 +44,14 @@ Figure (to make): pipeline diagram (encoder -> trunk -> head -> S rollouts -> sc
   As n -> infinity the Euler samples converge to `p(z_{t+1} | h)`. Few steps under-disperse (1-D toy,
   exact field: sample std 0 / 0.63 / 0.94 / 0.98 at n = 1 / 2 / 4 / 8, target 1.005).
   -> *Data:* H3: flow at n = 4 predicts 0.40-0.47 of the true spread (coverage 0.31-0.36 vs 0.75). That is
-  far below the toy's 0.94 at n = 4, so few steps are not the whole story; training is the other
-  suspect (flow was still improving at the 40-epoch cap). Mix, which P2 does not cover, is also narrow
+  far below the toy's 0.94 at n = 4, so few steps are not the whole story. **Sweep over n (CPU):** the
+  spread ratio at p0.15 is 0.27 at n = 1 (not 0, so the learned field still uses the starting noise) and
+  0.53 at n = 32; it flattens near 0.5 and never climbs to 1. The learned field is the main cause, the
+  steps are a smaller part [`results/h3/euler/euler_steps.csv`]. Mix, which P2 does not cover, is also narrow
   (0.61-0.69). Ablation: flow at n = 1 should behave like det (slide 10).
 - **P3, the CVaR estimate is biased low.** With S i.i.d. samples, the mean of the `ceil(alpha S)` largest
-  has expectation <= `CVaR_alpha` and converges as S -> infinity (toy: 13% / 7% / 4% low at
-  S = 4 / 8 / 16).
+  has expectation <= `CVaR_alpha` and converges as S -> infinity (13% / 7% / 4% low at
+  S = 4 / 8 / 16: the midterm's 1-D toy).
   **The bias is small; the noise isn't** (Gaussian outcomes, spread sigma, 400k draws):
 
   | S = 8 estimator | E − mu | sd | | S = 32 CVaR_0.25 |
@@ -59,10 +61,12 @@ Figure (to make): pipeline diagram (encoder -> trunk -> head -> S rollouts -> sc
   | CVaR_0.25 (top 2) | 1.14 sigma (target 1.27) | 0.50 sigma | | |
   | CVaR_0.5 (top 4) | 0.73 sigma (target 0.80) | 0.41 sigma | | |
 
-  -> *Data:* the grid's CVaR_0.25 at S = 8 is ~10% short of the true penalty but 1.4x as noisy as the mean,
+  -> *Data:* the grid's CVaR_0.25 at S = 8 is ~10% short of the true penalty **for Gaussian outcomes
+  with mean 0, where the whole value is the risk term**. (Both 7% and ~10% say the estimate is low; how low
+  depends on the shape of the distribution.) It is also 1.4x as noisy as the mean,
   and CEM's argmin amplifies the noise. The S = 32 cells halve the noise (slide 10).
 
-Figure: none (equations), or the 1-D toy's sample std vs n if you have the plot from the midterm.
+Figure (exists): `results/h3/euler/spread_vs_euler.png` (spread ratio vs n, 1-D toy overlaid).
 
 ## 4. Environment and kick calibration
 
@@ -163,8 +167,9 @@ Figure (to make tomorrow): `ablation_cells.png` with the predicted ranges marked
   *ranks* risk correctly (Spearman 0.81). Every number was re-derived by independent code.
 - **Didn't:** flow underperforms det at low p, and CVaR does not buy tail safety at S = 8.
 - **Why (hypotheses; the ablation tests the last two):** the predicted spread is roughly half the true
-  spread, so the tail CVaR sees is too mild to change plans (P2 plus under-training: flow was still
-  improving at the cap). CVaR_0.25 at S = 8 averages 2 samples and is biased low (P3, ~7% in the toy).
+  spread, so the tail CVaR sees is too mild to change plans. The sweep says more Euler steps do not fix
+  it (0.27 at n = 1, 0.53 at n = 32), so the learned field is the main cause. CVaR_0.25 at S = 8
+  averages 2 samples and is biased low (P3, ~7% in the 1-D toy, ~10% for Gaussian outcomes).
 
 Figure: none (or a 3-row summary table).
 
@@ -196,4 +201,5 @@ Figure: none (or a 3-row summary table).
 | 2 | pipeline diagram | draw |
 | 5 | val loss vs epoch, per head and p | `runs/main-s0/train/*/metrics.jsonl`, `runs/train-p0.15-s0-es/*/metrics.jsonl` |
 | 9 | coverage and spread ratio per head × p, perfect-model reference | `results/h3/check/h3_check.csv` |
+| 3, 9 | spread ratio vs Euler steps n (exists) | `results/h3/euler/spread_vs_euler.png` |
 | 10 | ablation cells + forest | `analysis/main_grid.py --ablate` after tonight's job |

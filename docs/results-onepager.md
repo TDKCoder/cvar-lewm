@@ -135,6 +135,10 @@ ranks items by true spread (mix Spearman 0.81 at both p, flow 0.47-0.62, CIs abo
 are under-dispersed (spread ratio 0.40-0.69; coverage 0.31-0.49 vs 0.75 for a perfect model) and
 over-dispersed at p = 0. mix is better calibrated than flow at p = 0.05 and 0.15 (paired, all three metrics).
 
+Euler-step sweep (`results/h3/euler/euler_steps.csv`, flow, S = 32): p0.15 spread ratio 0.27 / 0.33 / 0.43 / 0.49 /
+0.52 / 0.53 at n = 1 / 2 / 4 / 8 / 16 / 32 (p0.05: 0.36 / 0.33 / 0.40 / 0.47 / 0.51 / 0.53). It flattens near 0.5, so
+the learned field, more than the step count, makes flow too narrow; n = 1 is not 0, against P2.
+
 ## Caveats to state on the slide
 
 - One training seed (seed 1: TBD), one eval seed per training seed; 100 pairs per cell.
