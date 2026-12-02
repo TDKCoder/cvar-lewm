@@ -81,7 +81,7 @@ from n = 4 to n = 32 (paired, CIs below 0) at every p.
   [-0.102, +0.028]. Energy score (higher is worse): n = 4, +0.204 [-0.124, +0.546]; n = 32, +0.233 [-0.049, +0.530].
   Doubling training did not widen the spread; validation loss kept improving (0.312 -> 0.297) while the spread
   didn't. One pair of training runs, so this rules out "more epochs help" only at this size.
-- **A hint at n = 1 (added ~20:50).** The one 40-vs-20 difference that clears 0 is at n = 1: -0.053 [-0.100, -0.006]
+- **A hint at n = 1 (added ~21:00).** The one 40-vs-20 difference that clears 0 is at n = 1: -0.053 [-0.100, -0.006]
   (alt seeds: -0.052 [-0.100, -0.006]). Longer training moved the n = 1 spread toward 0, which is the direction P2
   predicts as the trained field approaches the optimal one. It barely clears 0 and is one of six step counts, so it
   is a hint. At n >= 2 the alt seeds put the difference at -0.03 to -0.01 (same seeds: -0.03 to -0.04), all CIs
