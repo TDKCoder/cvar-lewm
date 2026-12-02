@@ -113,3 +113,21 @@ def test_reference_phase_protocol(tmp_path):
     assert by[(0, 100)][0]["plan_seeds"][0] != by[(1, 100)][0]["plan_seeds"][0]
     assert CL.main(["--phase", "reference", "--run-dir", str(tmp_path), "--device", "cpu", "--smoke"]) == 0
     assert len((tmp_path / "reference" / "episodes.jsonl").read_text().splitlines()) == len(rows)
+
+
+def test_parse_cell_suffixes():
+    from cvar.eval.closed_loop import parse_cell
+
+    # pre-existing specs parse exactly as before (run defaults for n_euler and S)
+    assert parse_cell("mean", 4, 8) == ("mean", None, 4, 8)
+    assert parse_cell("mean+std", 4, 8) == ("mean+std", None, 4, 8)
+    assert parse_cell("cvar:0.25", 4, 8) == ("cvar", 0.25, 4, 8)
+    assert parse_cell("cvar", 4, 8) == ("cvar", 0.25, 4, 8)
+    assert parse_cell("mean@n1", 4, 8) == ("mean", None, 1, 8)
+    assert parse_cell("cvar:0.25@n1", 4, 8) == ("cvar", 0.25, 1, 8)
+    # per-cell sample count, alone or with @n, in either order
+    assert parse_cell("cvar:0.25@s32", 4, 8) == ("cvar", 0.25, 4, 32)
+    assert parse_cell("cvar:0.5@n1@s32", 4, 8) == ("cvar", 0.5, 1, 32)
+    assert parse_cell("mean@s32@n2", 4, 8) == ("mean", None, 2, 32)
+    with pytest.raises(ValueError):
+        parse_cell("cvar:0.25@x3", 4, 8)

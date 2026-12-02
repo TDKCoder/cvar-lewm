@@ -74,6 +74,8 @@ def score_label(r) -> str:
         s = str(c)
     if r["head"] == "flow" and not pd.isna(r["n_euler"]) and int(r["n_euler"]) != 4:
         s += f"@n{int(r['n_euler'])}"
+    if r["head"] != "det" and "S" in r and not pd.isna(r["S"]) and int(r["S"]) != 8:
+        s += f"@S{int(r['S'])}"
     return s
 
 
@@ -212,11 +214,14 @@ def default_comparisons(df: pd.DataFrame) -> list[tuple[tuple, tuple]]:
 
 
 def ablation_comparisons(df: pd.DataFrame) -> list[tuple[tuple, tuple]]:
-    """Flow ablation (ablate-p015 + main-s0 cells): Euler steps 1 vs 4, CVaR at n = 1, CVaR alpha sweep."""
+    """Ablation (ablate-p015 + main-s0 cells): Euler steps 1 vs 4, CVaR at n = 1, CVaR alpha sweep, and
+    CVaR_0.25 with S = 32 samples vs the S = 8 grid cells (flow and mix)."""
     cells = set(zip(df["head"], df.score))
     cand = [(("flow", "mean@n1"), ("flow", "mean")), (("flow", "cvar0.25@n1"), ("flow", "cvar0.25")),
             (("flow", "cvar0.25@n1"), ("flow", "mean@n1"))]
     cand += [(("flow", s), ("flow", "mean")) for s in sorted(s for h, s in cells if h == "flow" and s.startswith("cvar") and "@" not in s)]
+    for h in ("flow", "mix"):
+        cand += [((h, "cvar0.25@S32"), (h, "mean")), ((h, "cvar0.25@S32"), (h, "cvar0.25"))]
     return [(a, b) for a, b in cand if a in cells and b in cells]
 
 
@@ -366,7 +371,7 @@ def fig_cells_at_p(cells: pd.DataFrame, p: float, rows: list[tuple], title=None)
 
 
 def make_ablation(main_patterns, ablate_patterns, ref_patterns=None, seeds=(0,), p=0.15, out=None, n_boot=B_DEFAULT):
-    """Flow ablation at p: cells of ablate-p015 next to main-s0's flow/det cells (and the ref row)."""
+    """Ablation at p: cells of ablate-p015 next to main-s0's flow/mix/det cells (and the ref row)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -375,19 +380,19 @@ def make_ablation(main_patterns, ablate_patterns, ref_patterns=None, seeds=(0,),
     if ref_patterns:
         parts.append(load(ref_patterns, seeds))
     df = pd.concat(parts, ignore_index=True)
-    df = df[(df.p == p) & df["head"].isin(["flow", "det", "ref"])]
+    df = df[(df.p == p) & df["head"].isin(["flow", "mix", "det", "ref"])]
     cells = cell_stats(df, n_boot)
-    order = ["mean", "mean@n1", "cvar0.1", "cvar0.25", "cvar0.25@n1", "cvar0.5", "mean+std"]
-    rows = [("flow", s) for s in order if ((cells["head"] == "flow") & (cells.score == s)).any()]
+    order = ["mean", "mean@n1", "cvar0.1", "cvar0.25", "cvar0.25@S32", "cvar0.25@n1", "cvar0.5", "mean+std"]
+    rows = [(h, s) for h in ("flow", "mix") for s in order if ((cells["head"] == h) & (cells.score == s)).any()]
     rows += [(h, "mean") for h in ("det", "ref") if ((cells["head"] == h) & (cells.score == "mean")).any()]
     diffs = all_diffs(df, ablation_comparisons(df), n_boot)
     sfx = f" (p = {p:g}, eval seed{'s' if len(seeds) > 1 else ''} {','.join(map(str, seeds))})"
-    figs = {"ablation_cells": fig_cells_at_p(cells, p, rows, title="Flow ablation" + sfx)}
+    figs = {"ablation_cells": fig_cells_at_p(cells, p, rows, title="Ablation" + sfx)}
     if not diffs.empty:
         figs["ablation_forest_success"] = fig_forest(diffs, "d_success", "Δ success, A − B  (> 0: A better)",
-                                                     title="Flow ablation, paired differences, success" + sfx)
+                                                     title="Ablation, paired differences, success" + sfx)
         figs["ablation_forest_worst10"] = fig_forest(diffs, "d_worst10", "Δ worst-10% cost, A − B  (< 0: A better)",
-                                                     title="Flow ablation, paired differences, worst-10% cost" + sfx)
+                                                     title="Ablation, paired differences, worst-10% cost" + sfx)
     if out:
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)

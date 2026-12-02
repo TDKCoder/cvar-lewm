@@ -8,7 +8,8 @@
 # 2. main-s1-lite killed by SIGTERM once 3 grid episodes are logged -> exit 75; rerun -> exit 0,
 #    2 p x 7 cells x 2 pairs = 28 episodes, no duplicates (EpisodeLog raises on one)
 # 3. main-s1 on the same run dir: skips everything s1-lite finished, adds p0.05 -> 42 episodes
-# 4. ablate-p015 (weights of smoke main-s0): 4 cells x 2 pairs = 8 episodes with the right n_euler / alpha
+# 4. ablate-p015 (weights of smoke main-s0 + mix from the reuse dir): (4 flow + 1 mix) cells x 2 pairs = 10
+#    episodes with the right n_euler / alpha / S
 # 5. record checks: fields, cells, CRN (first plan seed identical across cells of a pair), det S = 1
 set -uo pipefail
 source scripts/env.sh
@@ -22,7 +23,8 @@ scripts/withvenv.sh python -u -m cvar.predictors.train_heads --data-dir "$D" --p
 ls "$R"/smoke-job-main-reuse/*/final.pt
 
 echo "##### 1. main-s0"
-SMOKE=1 bash jobs/queue/main-s0.sh > "$R/smoke-main-s0.out" 2>&1; echo "S0_EXIT=$?"
+S0=jobs/queue/main-s0.sh; [ -f "$S0" ] || S0=jobs/submitted/main-s0.sh   # moved there once submitted
+SMOKE=1 bash "$S0" > "$R/smoke-main-s0.out" 2>&1; echo "S0_EXIT=$? ($S0)"
 grep -E "phase .* exit|SKIP|failed phases" "$R/smoke-job-main-s0/env.txt"
 ls "$R"/smoke-job-main-s0/train/
 wc -l < "$R/smoke-job-main-s0/grid/episodes.jsonl"
@@ -57,7 +59,7 @@ from pathlib import Path
 R = Path(sys.argv[1]); ok = True
 def rows(run):
     return [json.loads(l) for l in (R / run / "grid" / "episodes.jsonl").read_text().splitlines() if l.strip()]
-for run, want in (("smoke-job-main-s0", 42), ("smoke-job-main-s1", 42), ("smoke-job-ablate-p015", 8)):
+for run, want in (("smoke-job-main-s0", 42), ("smoke-job-main-s1", 42), ("smoke-job-ablate-p015", 10)):
     rs = rows(run)
     cells = Counter((r["condition"], r["head"], r["cell"], r["S"], r["n_euler"], r["alpha"]) for r in rs)
     keys = Counter((r["condition"], r["seed"], r["pair"], r["head"], r["cost"], r["alpha"], r["n_euler"], r["S"]) for r in rs)
@@ -77,8 +79,12 @@ for run, want in (("smoke-job-main-s0", 42), ("smoke-job-main-s1", 42), ("smoke-
         print("    p0.15 det/mix weights from:", reuse)
         good &= reuse == {"smoke-job-main-reuse"}
     if run == "smoke-job-ablate-p015":
-        want_cells = {("mean@n1", 1, None), ("cvar:0.25@n1", 1, 0.25), ("cvar:0.1", 4, 0.1), ("cvar:0.5", 4, 0.5)}
-        good &= {(r["cell"], r["n_euler"], r["alpha"]) for r in rs} == want_cells
+        want_cells = {("flow", "mean@n1", 1, None, 8), ("flow", "cvar:0.25@n1", 1, 0.25, 8), ("flow", "cvar:0.5", 4, 0.5, 8),
+                      ("flow", "cvar:0.25@s32", 4, 0.25, 32), ("mix", "cvar:0.25@s32", None, 0.25, 32)}
+        good &= {(r["head"], r["cell"], r["n_euler"], r["alpha"], r["S"]) for r in rs} == want_cells
+        mixw = {r["ckpt"].split("/")[-3] for r in rs if r["head"] == "mix"}
+        print("    ablation mix weights from:", mixw)
+        good &= mixw == {"smoke-job-main-reuse"}
     ok &= good
 print("MAIN_JOBS_RECORDS", "PASS" if ok else "FAIL")
 PYEND

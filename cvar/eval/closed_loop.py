@@ -43,7 +43,8 @@ resilience.EpisodeLog; a rerun skips finished (condition, pair) keys):
              best-val weights from cvar/predictors/train_heads.py) planning with RiskCostModel
              (cvar/planning/risk_cost.py) on the same pairs, conditions and seeds as the reference row.
              --cells lists the scores, each "cost[:alpha][@n<euler>]": mean, mean+std (beta = --beta),
-             cvar:<alpha>, and optionally @n1 for a flow cell with 1 Euler step. The deterministic head
+             cvar:<alpha>, and optionally @n1 for a flow cell with 1 Euler step and/or @s<S> for a
+             cell with its own sample count (e.g. cvar:0.25@s32). The deterministic head
              has S = 1, so its plans are identical under every score: run it with --cells mean only
              (reported in all three columns). Order: pair-major with cells innermost, so a partial run
              stays paired across cells. CRN: CRNCEMSolver seeds the CEM noise and RiskCostModel's sample
@@ -185,17 +186,23 @@ def build_policy(device: str, ecfg: dict, base_seed: int):
     return model, solver, policy
 
 
-def parse_cell(spec: str, n_euler: int) -> tuple[str, float | None, int]:
-    """'cost[:alpha][@n<k>]' -> (cost, alpha, n_euler)."""
-    if "@n" in spec:
-        spec, k = spec.split("@n")
-        n_euler = int(k)
+def parse_cell(spec: str, n_euler: int, S: int = 8) -> tuple[str, float | None, int, int]:
+    """'cost[:alpha][@n<k>][@s<S>]' -> (cost, alpha, n_euler, S). Without a suffix the run's --n-euler /
+    --S apply, so every pre-existing cell spec parses as before."""
+    spec, *suffixes = spec.split("@")
+    for x in suffixes:
+        if x.startswith("n") and x[1:].isdigit():
+            n_euler = int(x[1:])
+        elif x.startswith("s") and x[1:].isdigit():
+            S = int(x[1:])
+        else:
+            raise ValueError(f"bad cell suffix @{x}")
     alpha = None
     if spec.startswith("cvar"):
         alpha = float(spec.split(":")[1]) if ":" in spec else 0.25
         spec = "cvar"
     assert spec in ("mean", "mean+std", "cvar"), spec
-    return spec, alpha, n_euler
+    return spec, alpha, n_euler, S
 
 
 def build_grid_policy(device: str, ecfg: dict, base_seed: int, args):
@@ -218,8 +225,8 @@ def build_grid_policy(device: str, ecfg: dict, base_seed: int, args):
     assert meta.get("head", args.head) == args.head, (meta.get("head"), args.head)
     cells = {}
     for spec in args.cells.split(","):
-        cost, alpha, ne = parse_cell(spec, args.n_euler)
-        rc = RiskCostModel(model, hm, S=args.S, cost=cost, alpha=alpha if alpha is not None else 0.25,
+        cost, alpha, ne, S = parse_cell(spec, args.n_euler, args.S)
+        rc = RiskCostModel(model, hm, S=S, cost=cost, alpha=alpha if alpha is not None else 0.25,
                            beta=args.beta, n_euler=ne)
         cells[spec] = dict(rc=rc, cost=cost, alpha=alpha, beta=args.beta if cost == "mean+std" else None,
                            S=rc.S, n_euler=ne if args.head == "flow" else None)
@@ -351,7 +358,7 @@ def main(argv=None) -> int:
     ap.add_argument("--resume", default="auto", choices=["auto"], help="always resumes from episodes.jsonl")
     ap.add_argument("--head", choices=["det", "mix", "flow"], help="grid: head kind")
     ap.add_argument("--ckpt", help="grid: the head's final.pt")
-    ap.add_argument("--cells", default="mean,mean+std,cvar:0.25", help="grid: cost[:alpha][@n<euler>],...")
+    ap.add_argument("--cells", default="mean,mean+std,cvar:0.25", help="grid: cost[:alpha][@n<euler>][@s<S>],...")
     ap.add_argument("--conditions", nargs="+", default=None, help="grid: condition names (default all 3)")
     ap.add_argument("--S", type=int, default=8, help="grid: samples per candidate (det: 1)")
     ap.add_argument("--n-euler", type=int, default=4, help="grid: flow Euler steps (a cell's @n overrides)")

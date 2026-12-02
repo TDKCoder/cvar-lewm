@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# JOB-META class=medium est_hours=1.75 run=ablate-p015 desc="Flow ablation, p0.15, seed 0 (weights from main-s0): n_euler=1 x {mean, CVaR0.25}; CVaR alpha 0.1 and 0.5 (n_euler 4)"
+# JOB-META class=medium est_hours=4.0 run=ablate-p015 desc="Ablation, p0.15, seed 0 (weights from main-s0): flow n_euler=1 x {mean, CVaR0.25}, flow CVaR0.5; CVaR0.25 at S=32 for flow and mix"
 #
 # Prepared by Claude Code on 2026-11-30 (code at the commit that adds this script). Decision 2026-11-30
 # "Replan to Thu Dec 3". Body: jobs/lib/main_pipeline.sh (phases, resume, failure handling).
 #
-# What: flow head p0.15 seed 0 from runs/main-s0/train/flow-p0.15-s0/final.pt (submit AFTER main-s0
-#   has trained it), p0.15, pairs 100-199, eval seed 0, S = 8: cells mean@n1, cvar:0.25@n1 (n_euler = 1;
-#   Proposition 2: should behave like det) and cvar:0.1, cvar:0.5 (n_euler 4). 400 episodes, run dir
-#   runs/ablate-p015. The main grid's mean / cvar:0.25 at n_euler 4 are the comparison (same pairs, CRN).
+# CHANGED 2026-12-01 evening (Rohan): the cvar:0.1 cell (at S = 8 that is the max of 8 samples) is replaced
+#   by CVaR_0.25 at S = 32 for flow AND mix. Question: does H2 fail because 8 samples are too few
+#   (Proposition 3: the CVaR estimate from S samples) or because the predicted spread is too narrow (H3)?
+#   If S = 32 CVaR beats mean where S = 8 CVaR did not, sample count was the problem; if not, the spread.
+#   Cells now take an @s<S> suffix (cvar/eval/closed_loop.py parse_cell); S is in the log key, so the
+#   S = 32 cells are new cells next to main-s0's S = 8 ones.
+# What: p0.15, pairs 100-199, eval seed 0, weights from main-s0 (flow: runs/main-s0/train/flow-p0.15-s0;
+#   mix: runs/train-p0.15-s0-es/mix-p0.15-s0, the weights main-s0 evaluated). Flow cells mean@n1,
+#   cvar:0.25@n1 (n_euler = 1; Proposition 2: should behave like det), cvar:0.5 (n_euler 4, S = 8) and
+#   cvar:0.25@s32; mix cell cvar:0.25@s32. 500 episodes, run dir runs/ablate-p015. The main grid's
+#   mean / cvar:0.25 cells (S = 8, n_euler 4) are the comparison (same pairs, CRN).
+# SU of the change (2026-12-01; plan time ~linear in samples per candidate, su_plan's get_cost = a + b P;
+#   main-s0 measured at p0.15: flow 6.65 s, mix 6.10 s, det 1.04 s per plan call, 1.64 calls per episode):
+#   S = 32 -> ~4x: flow ~26.5 s, mix ~23.5 s per plan call -> ~73 min (flow) + ~65 min (mix) per 100
+#   episodes; the 3 S = 8 flow cells <= 58 min; + pod start -> ~3.3 h expected -> ~1.65 SU off-peak.
+#   est_hours 4.0 (runtime limit 5 h 10 min) covers plan calls ~25% slower than linear. Not measured on a
+#   GPU at N = 300 x 32 = 9,600 rollouts per CEM iteration (the A30 timing went to N = 4,800).
 # SU (re-estimated 2026-12-01 from main-s0's measured phases, runs/main-s0/env.txt, A5000): a flow cell at
 #   p0.15 took 19.4 min per 100 episodes (eval-p0.15-flow: 3 cells in 58.2 min; 6.65 s per plan call x 1.64
 #   calls per episode). 4 cells (the n_euler = 1 ones are at most as slow) + pod start ~2 min -> <= 80 min
@@ -33,5 +46,6 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 RUN_ID=ablate-p015 SEED=0 PS="0.15" TRAIN=0 CKPT_RUN=main-s0
-EVAL_HEADS="flow" CELLS_flow="mean@n1,cvar:0.25@n1,cvar:0.1,cvar:0.5"
+SKIP_TRAIN="mix-p0.15" REUSE_RUN=train-p0.15-s0-es   # the mix p0.15 weights main-s0 evaluated
+EVAL_HEADS="flow mix" CELLS_flow="mean@n1,cvar:0.25@n1,cvar:0.5,cvar:0.25@s32" CELLS_mix="cvar:0.25@s32"
 source jobs/lib/main_pipeline.sh
