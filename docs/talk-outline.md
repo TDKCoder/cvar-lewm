@@ -31,20 +31,29 @@ Figure (to make): cartoon of two outcome modes with the deterministic prediction
 
 Figure (to make): pipeline diagram (encoder -> trunk -> head -> S rollouts -> score -> CEM).
 
-## 3. Three propositions (what the theory predicts)
+## 3. Three propositions (midterm report) and where the data meets them
 
-The repo has no written version of the three propositions; these are Claude's reading of how the spec
-and decisions use them. **Replace with your statements.**
-- **P1 (det = conditional mean):** the L2 optimum is `E[z_{t+1} | z_t, a_t]`, so a det head plus a
-  mean cost is blind to spread, and any cost of its single prediction ignores the tail.
-- **P2 (1-step flow = det):** with one Euler step from `eps`, `z = eps + v(eps, 0)`. At `tau = 0` the
-  interpolant is pure noise, independent of `z_{t+1}`, so the optimal velocity is `E[z_{t+1}] - eps`
-  and the "sample" is the conditional mean. CVaR then has nothing to work with (the ablation tests this).
-- **P3 (CVaR from S samples):** the estimator is the mean of the `ceil(alpha S)` largest of S samples.
-  At S = 8 that is 2 samples for alpha = 0.25 and the max for alpha = 0.1, so it is noisy and biased.
-  More samples should help *if* the predicted spread is right (the ablation's S = 32 cells).
+- **P1, deterministic rollouts ignore spread.** `E C(a) = ||mu(a) - z_g||^2 + tr Sigma(a)`. Head D's
+  rollout, the H-fold composition of the conditional mean `m`, equals `mu` for H = 1 but in general not
+  for H >= 2. Its score has no `tr Sigma` term, so it under-charges exactly the plans whose outcomes vary
+  most.
+  -> *Data:* det predicts zero spread (H3 coverage 0, ES 9.40 vs mix 6.85 at p0.15), so it cannot rank plans
+  by spread. At p0.15 the one spread-aware score that edges past it is mix mean+std, +0.08 [−0.03, +0.19].
+- **P2, one Euler step returns the mean.** With the optimal field `v*(z, tau, h) = E[z_{t+1} - eps |
+  z^tau = z, h]`, the one-step sample `eps + v*(eps, 0, h) = m(h)` for every `eps`: head D's prediction.
+  As n -> infinity the Euler samples converge to `p(z_{t+1} | h)`. Few steps under-disperse (1-D toy,
+  exact field: sample std 0 / 0.63 / 0.94 / 0.98 at n = 1 / 2 / 4 / 8, target 1.005).
+  -> *Data:* H3: flow at n = 4 predicts 0.40-0.47 of the true spread (coverage 0.31-0.36 vs 0.75). That is
+  far below the toy's 0.94 at n = 4, so few steps are not the whole story; training is the other
+  suspect (flow was still improving at the 40-epoch cap). Mix, which P2 does not cover, is also narrow
+  (0.61-0.69). Ablation: flow at n = 1 should behave like det (slide 10).
+- **P3, the CVaR estimate is biased low.** With S i.i.d. samples, the mean of the `ceil(alpha S)` largest
+  has expectation <= `CVaR_alpha` and converges as S -> infinity (toy: 13% / 7% / 4% low at
+  S = 4 / 8 / 16).
+  -> *Data:* the grid's CVaR_0.25 at S = 8 is the mean of the top 2 of 8 samples. The S = 32 ablation cells
+  test whether a less biased estimate rescues H2 (slide 10).
 
-Figure: none (equations).
+Figure: none (equations), or the 1-D toy's sample std vs n if you have the plot from the midterm.
 
 ## 4. Environment and kick calibration
 
@@ -126,8 +135,8 @@ Figure (to make): coverage and spread ratio per head × p, with the perfect-mode
 
 - Cells (flow and mix, p0.15, seed 0): flow mean and CVaR at 1 Euler step (P2: should act like det);
   flow CVaR alpha 0.5; **CVaR_0.25 at S = 32 for flow and mix** (P3).
-- Read-out: if CVaR@S32 − mean improves on CVaR@S8 − mean, sample count was the bottleneck; if not,
-  the narrow spread (slide 9) is.
+- Read-out: if CVaR@S32 − mean improves on CVaR@S8 − mean, the estimator's bias and noise (P3) were the
+  bottleneck; if not, the narrow predicted spread (P2, slide 9) is. Flow@n1 vs det checks P2 directly.
 - Numbers: TBD [`results/ablate-p015/`, `analysis/main_grid.py --ablate`].
 
 Figure (to make tomorrow): `ablation_cells.png`, `ablation_forest_success.png`.
@@ -137,9 +146,9 @@ Figure (to make tomorrow): `ablation_cells.png`, `ablation_forest_success.png`.
 - **Worked:** the pipeline. Fine-tuning on kicked data gave a strong det head. Mix learned a spread that
   *ranks* risk correctly (Spearman 0.81). Every number was re-derived by independent code.
 - **Didn't:** flow underperforms det at low p, and CVaR does not buy tail safety at S = 8.
-- **Why (hypotheses, not tested):** the predicted spread is ~half the true spread, so the "tail" CVaR sees
-  is too mild to change plans. Flow is under-trained (still improving at the cap). Two samples
-  (CVaR_0.25 at S = 8) is a noisy score that can only hurt CEM's ranking. The ablation tests the third.
+- **Why (hypotheses; the ablation tests the last two):** the predicted spread is roughly half the true
+  spread, so the tail CVaR sees is too mild to change plans (P2 plus under-training: flow was still
+  improving at the cap). CVaR_0.25 at S = 8 averages 2 samples and is biased low (P3, ~7% in the toy).
 
 Figure: none (or a 3-row summary table).
 
