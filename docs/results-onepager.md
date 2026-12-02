@@ -31,7 +31,7 @@ difference-in-differences from p = 0 to 0.15. Seed 0, 100 pairs per cell. Source
 EXPERIMENTS 2026-12-01), differences `results/main-s0/figs/diffs.csv`, DiD `results/main-s0/did.txt`.
 Figures: `results/main-s0/figs/success_vs_p.png`, `forest_success.png`.
 
-Success % (n = 100):
+Success % (n = 100; every head x score x p with CIs: `results/main-s0/tables/tables.md`):
 
 | p | ref | det | mix mean | mix mean+std | flow mean |
 |---|---|---|---|---|---|
@@ -67,15 +67,18 @@ Verdict (one line): **not supported**: CVaR never lowers the worst-10% cost with
 costs mix 5-11 points of success; flow at p = 0.05 is the one favorable cell, about what chance gives
 across 12 tests.
 
-Ablation (flow, p = 0.15, seed 0; `results/ablate-p015/`): n_euler = 1 (Proposition 2: few-step flow
-collapses toward the mean, so CVaR should do little) and CVaR alpha in {0.1, 0.25, 0.5}.
+Ablation (p = 0.15, seed 0; `results/ablate-p015/`): flow n_euler = 1 (Proposition 2: few-step flow
+collapses toward the mean, so CVaR should do little), flow CVaR alpha 0.5, and CVaR_0.25 at S = 32 for
+flow and mix (changed 2026-12-01 from alpha 0.1: does H2 fail because S = 8 is too few samples, or
+because the predicted spread is too narrow?).
 
-| cell | success | worst-10% | Δ vs flow mean (success; worst-10%) |
+| cell | success | worst-10% | Δ vs same head's mean, S = 8 (success; worst-10%) |
 |---|---|---|---|
-| mean@n1 | TBD | TBD | TBD |
-| cvar0.25@n1 | TBD | TBD | TBD |
-| cvar0.1 | TBD | TBD | TBD |
-| cvar0.5 | TBD | TBD | TBD |
+| flow mean@n1 | TBD | TBD | TBD |
+| flow cvar0.25@n1 | TBD | TBD | TBD |
+| flow cvar0.5 | TBD | TBD | TBD |
+| flow cvar0.25@S32 | TBD | TBD | TBD (and vs cvar0.25 at S = 8) |
+| mix cvar0.25@S32 | TBD | TBD | TBD (and vs cvar0.25 at S = 8) |
 
 Ablation verdict: TBD (tonight's chain).
 
@@ -113,7 +116,8 @@ Paired over the 62 items (A − B, 95% bootstrap CI over items), S = 32:
 - every stochastic head − det: ES −1.5 to −2.5, all CIs below 0.
 - p = 0.05, main-s0 heads: mix − flow: ES −0.57 [−0.90, −0.26], coverage +0.18 [+0.08, +0.27],
   Spearman +0.34 [+0.15, +0.55]. p = 0: mix − flow ES −0.12 [−0.50, +0.27] (no difference).
-- p = 0: the true spread is tiny (within-item cost std 1.4: friction/mass resampling only), yet the heads
+- p = 0: the true spread is tiny (within-item cost std 1.4; physics randomization is off, this is reset-seed-dependent pymunk
+  contact state: 11% of rollouts leave the item's median outcome, the rest are identical), yet the heads
   predict 7.6x (flow) and 10.5x (mix) more spread; their ES there is mostly the same bias as det's.
 
 How to read the H3 numbers (from the independent check):

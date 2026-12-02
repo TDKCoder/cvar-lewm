@@ -167,8 +167,16 @@ independent check covers all 10 heads (H3_CHECK PASS).** S = 32 (det S = 1):
 | 0 | flow (40/40) | 4.75 [3.78, 5.81] | 0.397 [0.282, 0.519] | 0.267 [−0.002, 0.510] | 7.61 |
 
 At p0.05, paired over items, mix − flow: ES −0.57 [−0.90, −0.26], coverage +0.18 [+0.08, +0.27],
-Spearman +0.34 [+0.15, +0.55]. At p0 the true within-item spread is ~1.4 (friction/mass only), and
-both heads over-predict it 8-10x.
+Spearman +0.34 [+0.15, +0.55]. At p0 the true within-item spread is ~1.4, and both heads over-predict it 8-10x. Correction
+(2026-12-01 evening): that 1.4 is not friction/mass. The truth, training data and grid all run with
+randomize_physics off (checked in the worker: applied flag 0, damping 0, block mass 1.0 in every rollout).
+It is pymunk contact state that depends on the per-rollout reset seed (PushT.reset places a random goal
+pose and rebuilds the space before the state is set): with one seed for all rollouts the spread is exactly
+0; with per-rollout seeds 11.3% of rollouts (224 of 1984) leave the item's median outcome, in 59 of 62
+items, and 5 items carry 45% of the summed std (median item std 0.63, ~1.8% of the item's cost). Eval
+episodes and training episodes are reset with per-episode seeds too, so this is the same simulator noise
+the heads were trained and evaluated under; the truth is not regenerated. Diagnostic:
+`runs/h3-check/p0_diag.json` (8 items x 8 rollouts, varied vs fixed seed).
 
 **Verdict (all p):** partly supported. Where there is real noise, the spread ranks items correctly
 (mix 0.81 at both p > 0) but is too narrow (ratio 0.40-0.69). The heads are over-dispersed at p0. mix is

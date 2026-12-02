@@ -3,6 +3,41 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-12-01 (evening): ablation swaps CVaR alpha 0.1 for CVaR_0.25 at S = 32 (flow and mix); H3 p = 0 spread explained
+
+- **Ablation change (Rohan, optional if smoke-tested by 23:30).** In `jobs/queue/ablate-p015.sh` the flow
+  `cvar:0.1` cell (at S = 8, `ceil(0.8) = 1`: the max of 8 samples) is replaced by `cvar:0.25@s32` for flow
+  **and** mix at p0.15. Question: does H2 fail because 8 samples are too few (Proposition 3) or because
+  the predicted spread is too narrow (H3: spread ratio 0.40-0.69)? Read-out: compare CVaR@S32 − mean@S8
+  with CVaR@S8 − mean@S8 (main-s0), per head, same 100 pairs.
+  - Code: `cvar/eval/closed_loop.py` `parse_cell` takes an `@s<S>` suffix (any order with `@n<k>`);
+    without one the run's `--S` applies, so every existing cell spec parses as before (unit test
+    `tests/test_closed_loop.py::test_parse_cell_suffixes`). S is already in the log key. Analysis labels
+    such cells `cvar0.25@S32` (`analysis/main_grid.py`), and `--ablate` adds the S = 32 comparisons.
+  - Mix weights: `SKIP_TRAIN="mix-p0.15" REUSE_RUN=train-p0.15-s0-es`, the weights main-s0 evaluated.
+  - Not compared: mean at S = 32. The mean of 8 vs 32 samples differs only by Monte-Carlo noise in the
+    score, so CVaR@S32 is compared with the S = 8 mean. A mean@S32 cell would cost another ~1 h of GPU.
+  - Cost: plan time ~linear in samples per candidate (su_plan's `a + b P`; main-s0 measured 6.65 s flow /
+    6.10 s mix per plan call at S = 8) -> ~73 + ~65 min for the two S = 32 cells. The job goes from
+    <= 80 min to ~3.3 h expected (~1.65 SU); est_hours 1.75 -> 4.0. Not measured on a GPU at
+    N = 300 x 32 rollouts per CEM iteration.
+  - Smoke test 2026-12-01 17:48-18:03 (worker, `tests/main_jobs_smoke.sh`, log `runs/_bg/smoke-main-s32b.log`):
+    all steps exit as expected (main-s0 0, s1-lite 75 then 0, main-s1 0, ablate 0, `failed phases: none`);
+    ablation 10 episodes = (4 flow + 1 mix) cells x 2 pairs with the right (S, n_euler, alpha); mix weights
+    from the reuse dir; CRN and no duplicates; MAIN_JOBS_RECORDS PASS. CPU plan time per call: flow S = 32
+    7.8 s vs S = 8 2.3 s (3.4x), mix S = 32 7.0 s, so 4x for the GPU estimate is on the safe side. The
+    smoke test now finds main-s0.sh in jobs/submitted/ (it had moved; the first try exited 127 there).
+- **H3 truth at p = 0 (Rohan's question).** The truth used the env config default, `randomize_physics:
+  false`, as training and the grid do. Checked in the worker: applied flag 0, damping 0, block mass 1.0
+  in every rollout (the drawn drag/mass values are only logged). The within-item cost std of 1.4 comes
+  from the per-rollout reset seed: `PushT.reset` places a random goal pose in a rebuilt pymunk space
+  before the state is set, and that leaves seed-dependent contact state. With one seed for all
+  rollouts the spread is exactly 0. With per-rollout seeds, 11.3% of rollouts (224 of 1,984) leave
+  their item's median outcome, 59 of 62 items have at least one, and 5 items carry 45% of the summed
+  std. Eval and training episodes are reset with per-episode seeds too, so this is noise the heads saw.
+  **Nothing regenerated.** The earlier "friction/mass" attribution in EXPERIMENTS and the one-pager is
+  corrected. Diagnostic: `runs/h3-check/p0_diag.json` (worker).
+
 ## 2026-12-01 (afternoon): the laptop slept during the chain; delete finished pods immediately
 
 - **What happened.** main-s0 (submitted 01:05 by `submit_at.sh`) ran cleanly and finished at 08:59:19.
