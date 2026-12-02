@@ -49,6 +49,7 @@ step() {  # one phase query: count down, then end per the scenario
         failphase) ph=Failed; echo "=== t done; failed phases: eval-p0-flow:1" >> "$E" ;;
         interrupt) ph=Failed; echo "=== interrupted in phase eval-p0-mix; resubmit to resume" >> "$E" ;;
         crash)     ph=Failed; : > /dev/null ;;
+        vanish)    rm -f "$P/$1"; echo Running; return ;;
         abort)     ph=Failed; echo "=== t ABORT: cannot write 1500 MB under runs/x (disk quota?)" >> "$E" ;;
       esac
     fi
@@ -58,7 +59,12 @@ step() {  # one phase query: count down, then end per the scenario
 }
 case "$a" in
   "get pods "*) for f in "$P"/*; do [ -e "$f" ] || continue; read -r ph _ < "$f"; echo "CVL_POD $(basename "$f") $ph"; done ;;
-  "get pod "*"{.status.phase}"*) n="$3"; [ -f "$P/$n" ] || exit 1; step "$n" ;;
+  "get pod "*"{.status.phase}"*) n="$3"; [ -f "$P/$n" ] || { echo "Error from server (NotFound): pods $n not found" >&2; exit 1; }
+    if [ -e "$SIM/flaky" ]; then c=$(cat "$SIM/flaky"); if [ "$c" -gt 0 ]; then echo $((c-1)) > "$SIM/flaky"; [ -e "$SIM/grow" ] && { run=$(cut -d" " -f4 "$P/$n"); echo tick >> "$SIM/../runs/$run/log.txt"; }; echo "Unable to connect to the server" >&2; exit 1; fi; fi
+    step "$n" ;;
+  "get pod "*" -o wide") echo "NAME $3 node-x" ;;
+  "get pod "*exitCode*) n="$3"; read -r ph _ kind _ < "$P/$n"; case "$kind" in ok) echo 0 ;; interrupt) echo 75 ;; *) echo 1 ;; esac ;;
+  "get pod "*) n="$3"; [ -e "$SIM/flaky" ] && { echo "Unable to connect to the server" >&2; exit 1; }; [ -f "$P/$n" ] && exit 0; echo "Error from server (NotFound): pods not found" >&2; exit 1 ;;
   "get pod "*exitCode*) n="$3"; read -r ph _ kind _ < "$P/$n"; case "$kind" in ok) echo 0 ;; interrupt) echo 75 ;; *) echo 1 ;; esac ;;
   "get pod "*"-o wide") echo "NAME $3 $(cut -d' ' -f1 "$P/$3" 2>/dev/null) node-x" ;;
   "describe pod "*) n="$3"; echo "Events:"; grep -q " lease " "$P/$n" 2>/dev/null && echo "  Warning OnDemandLeaseDenied out of budget"; true ;;
@@ -87,7 +93,7 @@ SUBMIT
 }
 mk_job() { printf '#!/usr/bin/env bash\n# JOB-META class=medium est_hours=%s run=%s desc="sim"\n' "${3:-1}" "$2" > "$1/jobs/queue/$(basename "$2").sh"; }
 scen() { shift 0; local R="$1" pod="$2"; shift 2; printf '%s\n' "$@" > "$R/sim/scen/$pod"; }
-run_it() { local R="$1"; shift; CVL_CHECK_AFTER_S=0 CVL_POLL_S=0 CVL_ENV_REREAD_S=0 bash "$R/scripts/submit_at.sh" now "$@" > "$R/out.txt" 2>&1; echo $?; }
+run_it() { local R="$1"; shift; CVL_CHECK_AFTER_S=0 CVL_POLL_S=0 CVL_ENV_REREAD_S=0 CVL_RETRY_S=0 bash "$R/scripts/submit_at.sh" now "$@" > "$R/out.txt" 2>&1; echo $?; }
 inq() { [ -f "$1/jobs/queue/$2.sh" ]; }
 gone() { [ ! -e "$1/sim/pods/cvl-$2" ]; }
 worker_ok() { [ -e "$1/sim/pods/cvl-worker" ] && ! grep -qx cvl-worker "$1/sim/deleted" 2>/dev/null; }
@@ -173,6 +179,26 @@ echo "I. a job without run= in JOB-META is refused up front"
 R="$T/i"; mk_fakes "$R"; printf '# JOB-META class=medium est_hours=1 desc="x"\n' > "$R/jobs/queue/j1.sh"
 rc=$(run_it "$R" jobs/queue/j1.sh)
 check "exit 1, message" '[ "$rc" = 1 ] && grep -q "No run=<RUN_ID>" $R/out.txt'
+
+echo "J. pod check fails 3 times, then answers -> the chain goes on"
+R="$T/jj"; mk_fakes "$R"; mk_job "$R" j1; mk_job "$R" j2; scen "$R" cvl-j1 "ok 6"; scen "$R" cvl-j2 "ok 1"
+echo 3 > "$R/sim/flaky"
+rc=$(run_it "$R" jobs/queue/j1.sh jobs/queue/j2.sh)
+check "exit 0, both jobs ran" '[ "$rc" = 0 ] && ! inq $R j1 && ! inq $R j2'
+check "asked again (logged)" 'grep -q "asking again" $R/out.txt'
+
+echo "K. pod check never answers, log keeps growing for a while -> keeps waiting, then finishes"
+R="$T/k"; mk_fakes "$R"; mk_job "$R" j1; scen "$R" cvl-j1 "ok 3"; mkdir -p "$R/runs/j1"
+echo 20 > "$R/sim/flaky"; touch "$R/sim/grow"
+rc=$(run_it "$R" jobs/queue/j1.sh)
+check "exit 0" '[ "$rc" = 0 ]'
+check "said it kept waiting" 'grep -q "log is still growing; keep waiting" $R/out.txt'
+
+echo "L. pod really gone (cluster says NotFound), nothing written -> stops as before"
+R="$T/l"; mk_fakes "$R"; mk_job "$R" j1; mk_job "$R" j2; scen "$R" cvl-j1 "vanish 2"; scen "$R" cvl-j2 "ok 1"
+rc=$(run_it "$R" jobs/queue/j1.sh jobs/queue/j2.sh)
+check "exit 1, j2 queued" '[ "$rc" = 1 ] && inq $R j2'
+check "said NotFound" 'grep -q "cvl-j1: NotFound" $R/out.txt'
 
 check "no bash runtime errors in any scenario log" '! grep -l "error token\|syntax error\|unbound variable\|command not found" $T/*/out.txt'
 echo "SUBMIT_AT_SIM: $pass passed, $fail failed"

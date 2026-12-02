@@ -69,6 +69,8 @@ CHECK_AFTER_S="${CVL_CHECK_AFTER_S:-240}"   # overrides are for tests/submit_at_
 POLL_S="${CVL_POLL_S:-300}"
 KEEPALIVE_S="${CVL_KEEPALIVE_S:-900}"
 ENV_REREAD_S="${CVL_ENV_REREAD_S:-60}"
+RETRY_N="${CVL_RETRY_N:-5}"                 # a failed or NotFound pod check is repeated this many times ...
+RETRY_S="${CVL_RETRY_S:-60}"                # ... this far apart (5 x 60 s = ~5 min) before it is believed
 TZP=America/Los_Angeles
 
 mkdir -p "$REPO_ROOT/logs"
@@ -111,10 +113,23 @@ gpu_pods() {
   grep -q '^CVL_OK$' <<<"$out" || return 1
   sed -n 's/^CVL_POD //p' <<<"$out" | awk -v w="$WORKER_NAME" '$1 ~ /^cvl-/ && $1 != w'
 }
-# phase of one pod: Pending/Running/Succeeded/Failed/Unknown, NotFound, or "" if the query failed
+# phase of one pod: Pending/Running/Succeeded/Failed/Unknown, NotFound (the cluster says so), or "" if
+# the query failed for any other reason (2026-12-02: a failed query was read as NotFound)
 pod_phase() {
-  { dsmlp_ssh "echo CVL_PHASE=\$(kubectl get pod $1 -o jsonpath='{.status.phase}' 2>/dev/null || echo NotFound)" || true; } \
+  { dsmlp_ssh "if p=\$(kubectl get pod $1 -o jsonpath='{.status.phase}' 2>/dev/null); then echo CVL_PHASE=\$p; elif kubectl get pod $1 2>&1 | grep -q '(NotFound)'; then echo CVL_PHASE=NotFound; else echo CVL_PHASE=; fi" || true; } \
     | sed -n 's/^CVL_PHASE=//p' | tail -n 1
+}
+# same, but a failed or NotFound answer is asked again (RETRY_N times, RETRY_S apart); any real phase wins at once
+pod_phase_sure() {
+  local ph k
+  ph="$(pod_phase "$1")"
+  for (( k=1; k<=RETRY_N; k++ )); do
+    case "$ph" in ""|NotFound) ;; *) break ;; esac
+    log "$1: pod check says '${ph:-no answer}', asking again in $RETRY_S s ($k/$RETRY_N)" >&2
+    sleep "$RETRY_S"
+    ph="$(pod_phase "$1")"
+  done
+  echo "$ph"
 }
 pod_exit() {
   { dsmlp_ssh "echo CVL_EXIT=\$(kubectl get pod $1 -o jsonpath='{.status.containerStatuses[0].state.terminated.exitCode}' 2>/dev/null)" || true; } \
@@ -133,6 +148,16 @@ env_file() { quote_args "$REMOTE_ROOT/runs/$1/env.txt"; }
 env_count() {  # lines in runs/<run>/env.txt (0 if absent); "" if the query failed
   local f; f="$(env_file "$1")"
   { dsmlp_ssh "if [ -f $f ]; then echo CVL_N=\$(wc -l < $f); else echo CVL_N=0; fi" || true; } | sed -n 's/^CVL_N=//p' | tail -n 1
+}
+run_bytes() {  # bytes written so far by the job (env.txt + log.txt); "" if the query failed.
+  # env.txt alone only grows at phase boundaries (up to an hour apart), so log.txt counts too.
+  local f; f="$(quote_args "$REMOTE_ROOT/runs/$1/env.txt" "$REMOTE_ROOT/runs/$1/log.txt")"
+  { dsmlp_ssh "echo CVL_B=\$(cat $f 2>/dev/null | wc -c)" || true; } | sed -n 's/^CVL_B=//p' | tail -n 1
+}
+still_growing() {  # <run> <bytes before>: true only if both sizes are known and the job has written more since
+  local b; [ -n "$2" ] || return 1
+  b="$(run_bytes "$1")"
+  [ -n "$b" ] && [ "$b" -gt "$2" ]
 }
 env_since() {  # lines of runs/<run>/env.txt after line $2
   local f; f="$(env_file "$1")"
@@ -229,7 +254,7 @@ submit_one() {
     log "submitted $pod; checking it in $(( CHECK_AFTER_S / 60 )) min"
     sleep "$CHECK_AFTER_S"
     pod_wide "$pod" | tee -a "$LOG"
-    phase="$(pod_phase "$pod")"
+    phase="$(pod_phase_sure "$pod")"
     ev="$(pod_events "$pod")"
     echo "$ev" >> "$LOG"
     log "phase: ${phase:-unknown}"
@@ -239,6 +264,11 @@ submit_one() {
         note_ledger "$pod" "submit_at: $phase after $(( CHECK_AFTER_S / 60 )) min (CVL_GPU=$model)."
         return 0 ;;
     esac
+    if [ -z "$phase" ]; then   # no answer is not "not running": never delete a pod we could not see
+      log "$pod: no answer from the cluster at the $(( CHECK_AFTER_S / 60 ))-min check; not deleting it, going on to watch it"
+      note_ledger "$pod" "submit_at: no answer at the $(( CHECK_AFTER_S / 60 )) min check (CVL_GPU=$model); kept watching."
+      return 0
+    fi
     if grep -q "OnDemandLeaseDenied" <<<"$ev"; then
       log "OnDemandLeaseDenied = out of SU this week: deleting the Pending pod, job back to the queue, no retry"
       delete_pod "$pod"
@@ -269,7 +299,7 @@ submit_one() {
 
 # wait_end <i>: polls until the pod has ended. Sets END_PHASE. Exits 4 if the SSH connection is gone.
 wait_end() {
-  local i="$1" pod="${PODS[$1]}" ph fails=0 polls=0 last="" every=1
+  local i="$1" pod="${PODS[$1]}" ph b0 fails=0 polls=0 last="" every=1
   [ "$POLL_S" -gt 0 ] && every=$(( 1800 / POLL_S )); [ "$every" -ge 1 ] || every=1
   while :; do
     sleep "$POLL_S"
@@ -277,15 +307,26 @@ wait_end() {
       log "SSH connection gone while ${NAMES[$i]} runs ($pod keeps running; nothing deleted)."
       stop_chain 4 $(( i + 1 )) "shared SSH connection lost"
     fi
-    ph="$(pod_phase "$pod")"
+    b0="$(run_bytes "${RUNS[$i]}")"
+    ph="$(pod_phase_sure "$pod")"
     if [ -z "$ph" ]; then
+      if still_growing "${RUNS[$i]}" "$b0"; then
+        fails=0; log "$pod: check got no answer, but its log is still growing; keep waiting"; continue
+      fi
       fails=$(( fails + 1 )); log "pod query failed ($fails in a row)"
       [ "$fails" -lt 3 ] || stop_chain 4 $(( i + 1 )) "3 pod queries in a row failed ($pod may still be running)"
       continue
     fi
     fails=0; polls=$(( polls + 1 ))
     case "$ph" in
-      Succeeded|Failed|NotFound) END_PHASE="$ph"; log "$pod: $ph"; return 0 ;;
+      Succeeded|Failed) END_PHASE="$ph"; log "$pod: $ph"; return 0 ;;
+      NotFound)
+        # the check repeated itself for ~5 min: believe it only if the job has also stopped writing
+        if still_growing "${RUNS[$i]}" "$b0"; then
+          log "$pod: NotFound, but its log is still growing; keep waiting"
+          last="$ph"; continue
+        fi
+        END_PHASE="$ph"; log "$pod: NotFound"; return 0 ;;
     esac
     # log on a change and every 30 min
     if [ "$ph" != "$last" ] || [ $(( polls % every )) = 0 ]; then log "$pod: $ph"; fi
