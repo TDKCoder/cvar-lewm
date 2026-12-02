@@ -1,0 +1,3 @@
+p,n_cells,full_rate_min,full_rate_max,all_cis_overlap,lowest,highest
+0,7,0,0,True,det mean,det mean
+0.15,7,0.116273,0.12497,True,mix cvar0.25,flow cvar0.25

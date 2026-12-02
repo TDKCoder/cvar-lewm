@@ -1,8 +1,8 @@
 # Talk outline: CVaR-LeWM (Thu Dec 3)
 
 Draft 2026-12-01 (Claude), for Rohan to edit. 12 slides + title. Every number is copied from a verified
-file (path in brackets) or from `docs/results-onepager.md`, which names its sources. Seed 0 only, 100
-eval pairs per cell, 95% pair-bootstrap CIs. **Figure status:** "exists" = file in `results/`; "to make" =
+file (path in brackets) or from `docs/results-onepager.md`, which names its sources. Seed 0 unless it says
+"seed 1" or "pooled"; 100 eval pairs per cell, 95% pair-bootstrap CIs. **Figure status:** "exists" = file in `results/`; "to make" =
 listed at the end.
 
 ---
@@ -102,7 +102,9 @@ Figure (exists): `results/phase0/spread/spread_ecdf.png` (final block error by k
   ratio 0.43 vs 0.47 at n = 4 and 0.53 vs 0.57 at n = 32 (paired CIs cover 0). Validation loss kept
   improving while the spread didn't [`results/h3/euler/epochs_40_vs_20.csv`].
 
-Figure (to make): val loss vs epoch per head (from `runs/*/train/*/metrics.jsonl`).
+- **Seed 1 (p0.15, p0):** flow at p0.15 stopped early (epoch 32 of 35), so it did not hit the cap there.
+
+Figure (exists): `results/talk-figs/val_loss_vs_epoch.png`.
 
 ## 6. Baseline: the reference row and the fine-tuned det head
 
@@ -122,10 +124,13 @@ Figure (exists): `results/main-s0/figs/success_vs_p.png` (ref row dashed black; 
 - **Mix: inconclusive.** It matches det at p = 0 (−0.02 [−0.08, +0.04]) and is ahead at p0.15
   (mean +0.04 [−0.05, +0.13]; its best score, mean+std, +0.08 [−0.03, +0.19], picked post hoc).
   Difference-in-differences p0 -> p0.15: +0.06 [−0.05, +0.17] (mean), +0.12 [−0.01, +0.25] (mean+std).
-- Verdict: not supported for flow; inconclusive for mix. The sign is right, but at n = 100 the CIs are
-  about ±0.10.
+- **Seeds 0+1 pooled (p0.15):** the promised number, mix mean+std - det, is **+0.04 [-0.04, +0.12]** (seed 1 alone
+  +0.00 [-0.10, +0.10]; seed 0 was +0.08). Mix mean - det +0.04 [-0.03, +0.11], flow mean - det -0.04 [-0.12, +0.04]
+  [`results/main-s1/tables/tables.md`].
+- Verdict: not supported for flow; inconclusive for mix. The sign is the same in both seeds, but the interval includes 0.
 
-Figure (exists): `results/main-s0/figs/success_vs_p.png`; backup `forest_success.png`.
+Figures (exist): `results/main-s0/figs/success_vs_p.png`, `results/main-s0/figs/forest_success.png`,
+`results/talk-figs/success_vs_p_pooled.png`, `results/talk-figs/forest_success_pooled.png`.
 
 ## 8. H2: does CVaR lower the tail for a fixed head?
 
@@ -135,9 +140,11 @@ Figure (exists): `results/main-s0/figs/success_vs_p.png`; backup `forest_success
   p0.05 (+0.10 [+0.01, +0.19]), is about what chance gives across 12 tests (2 heads × 3 p × 2 metrics).
 - At p0.15: flow −0.06 [−0.13, +0.01] success, +3.1 [−22.6, +28.9] worst-10%; mix −0.05 [−0.14, +0.03],
   −27.5 [−108.3, +55.7] [`results/main-s0/tables/tables.md`].
-- Verdict: not supported at S = 8.
+- **Pooled (seeds 0+1), NOT pre-registered:** CVaR - mean at p0.15: mix success -0.06 [-0.12, +0.01], worst-10% cost -13 [-52, +35];
+  flow -0.05 [-0.11, +0.01], -1 [-14, +15]. At p0, CVaR lowers mix success in both seeds (pooled -0.06 [-0.10, -0.02]).
+- Verdict: not supported at S = 8, and no gain we can see at S = 32 (slide 10; CIs allow up to +0.10).
 
-Figure (exists): `results/main-s0/figs/forest_worst10.png`.
+Figures (exist): `results/main-s0/figs/forest_worst10.png`, `results/talk-figs/forest_worst10_pooled.png`.
 
 ## 9. H3: does the predicted spread track the real spread?
 
@@ -151,9 +158,12 @@ Figure (exists): `results/main-s0/figs/forest_worst10.png`.
 - Verdict: partly supported. Independent re-implementation: PASS on all 10 heads
   [`results/h3/check/`].
 
-Figure (to make): coverage and spread ratio per head × p, with the perfect-model line at 0.75 / 1.
+- **Seed 1 repeats it:** spread ratio at p0.15: mix 0.63 (seed 0: 0.61), flow 0.45 (0.43); coverage mix 0.436, flow 0.350.
+  Second training run, same 62 items [`results/h3/seed1/h3_by_seed.md`].
 
-## 10. Ablation and seed 1: predictions written before the results (ablation in; seed 1 running)
+Figure (exists): `results/talk-figs/h3_spread_coverage.png` (seeds 0 and 1, perfect-model lines at 1 and 0.753).
+
+## 10. Ablation and seed 1: predictions written before the results (both in)
 
 - **Resolution:** 100 pairs, paired CI about ±0.10, so only gaps of about 0.12 or more can show. Smaller
   gaps in the predicted direction are "consistent with", not confirmed.
@@ -170,10 +180,12 @@ Figure (to make): coverage and spread ratio per head × p, with the perfect-mode
   seeds, whatever seed 1 shows.
 
 - **What came out (p0.15, 100 pairs; every gap is below the 0.12 we can see):**
-  - flow mean@n1 is 35%, not near det (45%): -0.10 [-0.21, +0.01]. cvar@n1 vs mean@n1: 34 vs 35, -0.01 [-0.10, +0.08].
+  - flow mean@n1 is 35%, not near det (45%): -0.10 [-0.21, +0.01]. It is the flow head's own mean prediction, so this is a hint
+    that flow's gap to det is in the model, not in the sampling or the score. cvar@n1 vs mean@n1: 34 vs 35, -0.01 [-0.10, +0.08].
   - S = 32 did not help CVaR: flow 35 vs 33 (+0.02 [-0.06, +0.10]), mix 44 vs 44 (0.00 [-0.09, +0.09]). Neither reaches
-    the S = 8 mean (39, 49). By the written rule, neither bias nor noise explains H2.
-  - flow CVaR_0.5 is 33%, not between 39% and 33%.
+    the S = 8 mean (39, 49). By the written rule, neither bias nor noise explains H2: no gain we can see (CIs allow up to +0.10).
+  - flow CVaR_0.5 "between 39% and 33%": untestable at n = 100 (that window is below the resolution); it got 33%.
+  - Seed 1: mix mean+std - det at p0.15 is +0.00 [-0.10, +0.10]; pooled +0.04 [-0.04, +0.12].
 
 Source: `docs/EXPERIMENTS.md`, "Predictions for ablate-p015 and seed 1 (written before the results)" and
 "Ablation, p0.15, seed 0 (ablate-p015)".
@@ -196,8 +208,8 @@ Figure: none (or a 3-row summary table).
 
 ## 12. Limitations
 
-- One training seed and one eval seed; 100 pairs per cell, so differences under ~8-10 points are not
-  detectable. Seed 1 is TBD.
+- Two training seeds at p0.15 and p0 (p0.05: seed 0 only), one eval seed each; 100 pairs per cell, so differences under
+  ~8-10 points are not detectable. Pooling does not add training-run variation to the CIs.
 - Many comparisons (12 CVaR − mean tests alone), with no correction: single significant cells are weak
   evidence.
 - One environment (PushT), one kick type, physics randomization off. TwoRoom and drag/mass cut for
@@ -208,7 +220,6 @@ Figure: none (or a 3-row summary table).
 
 ## 13. Next steps
 
-- Seed 1 (`main-s1-lite`, tonight) to firm up H1 for mix.
 - Calibrate the spread (temperature on flow noise or mixture weights, fit on H3 truth), then retest CVaR.
 - Sweep S in {8, 16, 32} and alpha with a calibrated head. Check H = 1 spread (needs new one-step truth).
 - Closed-loop risk metrics (collision/failure under kicks) beyond final cost; TwoRoom.
@@ -221,7 +232,7 @@ Figure: none (or a 3-row summary table).
 |---|---|---|
 | 1 | outcome-modes cartoon | draw |
 | 2 | pipeline diagram | draw |
-| 5 | val loss vs epoch, per head and p | `runs/main-s0/train/*/metrics.jsonl`, `runs/train-p0.15-s0-es/*/metrics.jsonl` |
-| 9 | coverage and spread ratio per head × p, perfect-model reference | `results/h3/check/h3_check.csv` |
+| 5 | val loss vs epoch (exists) | `results/talk-figs/val_loss_vs_epoch.png` |
+| 9 | coverage and spread ratio, both seeds (exists) | `results/talk-figs/h3_spread_coverage.png` |
 | 3, 9 | spread ratio vs Euler steps n (exists) | `results/h3/euler/spread_vs_euler.png` |
 | 10 | ablation cells + forest (exist) | `results/ablate-p015/figs/` |

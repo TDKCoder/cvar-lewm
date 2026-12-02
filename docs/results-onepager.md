@@ -49,7 +49,7 @@ DiD (p0.15 vs p0, vs det): mix mean +0.06 [−0.05, +0.17], mix mean+std +0.12 [
 +0.00 [−0.11, +0.12].
 
 Verdict (one line): **not supported for flow** (below det at p = 0 and 0.05); **inconclusive for mix**
-(matches det at p = 0, ahead by 4-8 points at p = 0.15 with CIs that include 0); seed 1 decides.
+(matches det at p = 0; pooled over seeds 0+1 it is +0.04 at p = 0.15, CI includes 0: see "Seed 1" below).
 
 ## H2: for a fixed head, CVaR lowers worst-10% cost and failure at a small cost in mean success
 
@@ -80,8 +80,7 @@ because the predicted spread is too narrow?).
 | flow cvar0.25@S32 | 35 | 406 | -0.04 [-0.12, +0.03]; vs S = 8 CVaR: +0.02 [-0.06, +0.10] |
 | mix cvar0.25@S32 | 44 | 353 | -0.05 [-0.13, +0.03]; vs S = 8 CVaR: +0.00 [-0.09, +0.09] |
 
-Ablation verdict: more samples (S = 32) did not help CVaR, so the predictions' noise explanation of H2 is not
-supported. All gaps are below the 0.12 resolution. flow mean@n1 got 35%, not near det's 45% (-0.10 [-0.21, +0.01]).
+Ablation verdict: no gain we can see from S = 32 (CIs allow up to +0.10). All gaps are below the 0.12 resolution. flow mean@n1 got 35%, not near det's 45% (-0.10 [-0.21, +0.01]).
 Source: `results/ablate-p015/readout_diffs.csv` (EXPERIMENTS 2026-12-02).
 
 ## H3: predicted spread tracks realized spread
@@ -145,9 +144,22 @@ doubling it (20 to 40 epochs) did not widen the spread (p0.15, paired: -0.035 [-
 [-0.102, +0.028] at n = 32); validation loss kept improving while the spread didn't
 (`results/h3/euler/epochs_40_vs_20.csv`).
 
+## Seed 1 and pooled (p0.15 and p0)
+
+| p0.15 | seed 0 | seed 1 | seeds 0+1 pooled |
+|---|---|---|---|
+| mix mean+std - det, success (promised before the results) | +0.08 [-0.03, +0.19] | +0.00 [-0.10, +0.10] | **+0.04 [-0.04, +0.12]** |
+| mix mean - det | +0.04 [-0.05, +0.13] | +0.04 [-0.06, +0.14] | +0.04 [-0.03, +0.11] |
+| flow mean - det | -0.06 [-0.17, +0.05] | -0.02 [-0.13, +0.09] | -0.04 [-0.12, +0.04] |
+| mix CVaR - mean | -0.05 [-0.14, +0.03] | -0.06 [-0.14, +0.02] | -0.06 [-0.12, +0.01] |
+| flow CVaR - mean | -0.06 [-0.13, +0.01] | -0.04 [-0.14, +0.05] | -0.05 [-0.11, +0.01] |
+
+H3 on seed 1 heads: spread ratio mix 0.63 (seed 0: 0.61), flow 0.45 (0.43); coverage mix 0.436, flow 0.350. Both seeds predict about
+half the true spread. Tables: `results/main-s1/tables/tables.md`, `results/h3/seed1/h3_by_seed.md` (EXPERIMENTS 2026-12-02).
+
 ## Caveats to state on the slide
 
-- One training seed (seed 1: TBD), one eval seed per training seed; 100 pairs per cell.
+- Two training seeds (p0.15 and p0; p0.05 seed 0 only), one eval seed per training seed; 100 pairs per cell.
 - det is fine-tuned on kicked data; the pretrained row is a separate baseline.
 - Kick exposure: realized full-kick rates per cell are in `kick_check.md`; heads compared only where
   the CIs overlap (spec section 5).

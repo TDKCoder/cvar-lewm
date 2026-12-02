@@ -4,6 +4,69 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-02: Seed 1 (main-s1 lite) and the pooled result, p0.15 and p0
+
+**What ran.** `main-s1-lite`: new det, mix and flow heads trained with seed 1, then 1,400 episodes (7 cells x 2 values of p
+x 100 pairs, eval seed 1). 05:03-10:15, `done; failed phases: none`. p0.05 was not run for seed 1, so it stays seed 0 only.
+Epoch chosen / run: p0.15 det 1/4, mix 6/9, flow 32/35 (stopped early, not at the cap); p0 det 14/17, mix 7/10, flow 40/40.
+
+**Checks.** Pooled summary: `VERIFY: PASS` (24 cells, 4,100 episodes). Seed 1 alone: `VERIFY: FAIL`, 1 problem: the worst-10%
+interval of mix mean at p0 (67.4 vs 64.1 for the lower end). Cause: a few very large costs in that cell; 30 reruns with
+4,000 resamples put that end anywhere from 63.4 to 70.5, so both values fit. The tolerance was not changed. Every paired
+number below was recomputed by separate code: PASS. Kick rates overlap across cells (0.116-0.125 per step at p0.15).
+
+"Pooled" = both seeds' episodes of a pair together; the interval resamples pairs. Each seed trained its heads once, so
+the interval does not include how much results change from one training run to the next. Tables:
+`results/main-s1/tables/tables.md`.
+
+**The number promised before the results: mix mean+std - det, p0.15 (success).**
+
+| seeds | success mix / det | difference [95% CI] | worst-10% cost difference [95% CI] |
+|---|---|---|---|
+| 0 | 53 / 45 | +0.08 [-0.03, +0.19] | +26 [-37, +84] |
+| 1 | 43 / 43 | +0.00 [-0.10, +0.10] | +4 [-42, +43] |
+| **0+1 pooled** | 48 / 44 | **+0.04 [-0.04, +0.12]** | +14 [-24, +53] |
+
+The seed-0 lead did not come back in seed 1, and the pooled interval includes 0. We report it and do not pick a seed.
+
+**H1 (stochastic heads vs det), success, A - B:**
+
+| p | comparison | seed 1 | seeds 0+1 |
+|---|---|---|---|
+| 0.15 | mix mean - det (best mix score, after the fact) | +0.04 [-0.06, +0.14] | +0.04 [-0.03, +0.11] |
+| 0.15 | flow mean - det (best flow score) | -0.02 [-0.13, +0.09] | -0.04 [-0.12, +0.04] |
+| 0 | mix mean - det | -0.01 [-0.07, +0.05] | -0.01 [-0.06, +0.03] |
+| 0 | flow mean - det | -0.03 [-0.10, +0.04] | -0.04 [-0.10, +0.01] |
+
+Pooled, flow mean's worst-10% cost at p0.15 is higher than det's: +35 [+2, +66]. Change from p0 to p0.15 vs det: mix mean +0.06
+[-0.03, +0.14], mix mean+std +0.09 [-0.02, +0.19], flow mean +0.01 [-0.08, +0.10].
+**H1:** not supported for flow; for mix the sign is the same in both seeds (+0.04) but the interval still includes 0.
+
+**H2 (CVaR_0.25 - mean within a head), success:** p0.15 mix -0.06 [-0.14, +0.02] (seed 1), **pooled -0.06 [-0.12, +0.01]**; flow
+-0.04 [-0.14, +0.05], pooled -0.05 [-0.11, +0.01]. p0 mix -0.07 [-0.13, -0.02] (seed 1), pooled -0.06 [-0.10, -0.02]: CVaR lowers mix's
+success at p0 in both seeds. **H2:** not supported.
+
+**Exploratory, NOT pre-registered: pooled CVaR_0.25 - mean at p0.15.**
+
+| head | success | worst-10% cost (minus is better) |
+|---|---|---|
+| mix | -0.06 [-0.12, +0.01] | -13 [-52, +35] |
+| flow | -0.05 [-0.11, +0.01] | -1 [-14, +15] |
+
+The seed-0 hint (mix worst-10% cost 391 -> 364 with CVaR) is weaker in seed 1 (376 -> 371) and the pooled interval covers 0. S = 32
+was not run for seed 1.
+
+**H3 on the seed-1 heads** (CPU worker, same truth files, S = 32, n = 4; `results/h3/seed1/h3_by_seed.md`; independent check PASS):
+
+| p0.15 | spread ratio seed 0 | seed 1 | coverage seed 0 | seed 1 |
+|---|---|---|---|---|
+| mix | 0.61 [0.55, 0.68] | 0.63 [0.57, 0.69] | 0.457 | 0.436 |
+| flow | 0.43 [0.36, 0.51] | 0.45 [0.39, 0.51] | 0.351 | 0.350 |
+
+(0.753 coverage is perfect. det has no spread.) At p0 both heads are far too wide in both seeds (mix 10.5 and 11.2 times; flow 7.6 and
+6.5 times). So "the heads predict about half the true spread" (0.43-0.63) holds for a second training run. It uses the same 62 items, so
+it does not test new situations.
+
 ## 2026-12-02: Ablation, p0.15, seed 0 (ablate-p015), compared with the predictions
 
 **What ran.** 500 episodes: 5 cells x pairs 100-199 at p = 0.15, eval seed 0, S = 8 unless "@S32". The job ran
@@ -32,7 +95,10 @@ Table: `results/ablate-p015/readout_diffs.csv`. Figures: `results/ablate-p015/fi
 
 **The read-outs, one by one, as they were written.**
 - **P2, "flow mean@n1 lands near det (45%)":** it got 35%, 10 points below det, -0.10 [-0.21, +0.01]. Not near det in
-  the point estimate. The CI covers 0 and the gap is under the 0.12 we can see, so this is not confirmed.
+  the point estimate; the CI covers 0 and the gap is under the 0.12 we can see, so it is not confirmed. mean@n1 (35%) is
+  the flow head's own mean prediction, and it plans 10 points worse than det: a hint that flow's gap to det is in the model,
+  not in the sampling or the score. (The n = 1 samples still carry 27% of the true spread, so this is the average of 8 such samples,
+  close to, not exactly, the mean. Seed 1 and the pooled data: see the entry above.)
 - **P2, "flow cvar@n1 matches flow mean@n1":** 34% vs 35%, -0.01 [-0.10, +0.08]. Consistent with the prediction. Per the
   addendum, the samples do not collapse at n = 1, so the match is not evidence that they do.
 - **P2, "if cvar@n1 and mean@n1 differ by a lot, report that as a finding":** they do not differ by a lot.
@@ -43,11 +109,11 @@ Table: `results/ablate-p015/readout_diffs.csv`. Figures: `results/ablate-p015/fi
   rule as written, what is left is the heads' narrow spread (H3) or that risk aversion doesn't pay here. Limit: the CIs
   still allow a gain of up to +0.09 (mix) or +0.10 (flow), so "about the same" is "no gain we can see", not "proved equal".
 - **P3, "flow CVaR_0.5@S8 should sit between flow mean (39%) and CVaR_0.25 (33%) if noise is the story":** it is 33%,
-  equal to CVaR_0.25, not between. Not support for noise, and the 6-point gap to the mean, -0.06 [-0.13, +0.00], is below
-  what we can see.
-- **Seed 1:** pending (main-s1-lite is running). Pooled reporting as promised, whatever it shows.
+  equal to CVaR_0.25. The 6-point window (33 to 39) is below the resolution: untestable at n = 100.
+- **Seed 1:** in; see the entry "Seed 1 (main-s1 lite) and the pooled result" above.
 
-**Verdict.** Nothing here supports the noise explanation of H2; all gaps are below the resolution. Kick exposure is
+**Verdict.** No gain we can see from S = 32 (CIs allow up to +0.10). Nothing here supports the noise explanation of H2; all gaps are
+below the resolution. Kick exposure is
 comparable: realized full-kick rate 0.121-0.126 per step, CIs overlap (`results/ablate-p015/summary.csv`).
 
 ## 2026-12-01 (evening): H3 vs flow Euler steps (read-out written before the run)
