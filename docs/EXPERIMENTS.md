@@ -68,18 +68,24 @@ at n = 32 minus n = 8: +0.055 [+0.042, +0.072] (p0.05), +0.046 [+0.039, +0.054] 
 from n = 4 to n = 32 (paired, CIs below 0) at every p.
 
 **Verdict.**
-- **n = 1 is NOT near zero:** 0.27 at p0.15, 0.36 at p0.05. So the learned field still changes with
-  the starting noise at tau = 0, while P2's best possible field would not. The finding: the trained network
-  does not match P2's field. (At p0.05, n = 1 is even a little above n = 2.)
-- **The spread flattens, it does not climb to 1.** p0.15: flat from n = 8 (0.49 -> 0.53), about 0.5 of
-  the truth at n = 32. p0.05: 0.47 -> 0.53, just over Claude's 0.05 "flat" line (0.055), so by that rule "in
-  between"; by Rohan's rule it is still the "flattens near 0.5" case. Neither is close to 1. So the learned
-  field is the main cause of the narrow spread, and the number of steps is a smaller part.
-- **p = 0: the guess was wrong.** Small n does not move the spread toward the truth. The least
-  over-spread is n = 4 (7.6x); n = 1 and n = 32 are both 9.75x.
-- **Warning for tonight's P2 cells:** P2 says cvar@n1 = mean@n1 *if* samples collapse. Here they do not
-  collapse (spread ratio 0.27-0.36), so a difference between the two would not be a surprise. The predictions
-  above are unchanged and were written before this result.
+- **n = 1 is not near zero (0.27 at p0.15, 0.36 at p0.05; 0.33 for the 20-epoch head).** P2 is about the
+  optimal field, so it stands. Here, the trained field is not P2's optimal field: at n = 1 it still passes 27-36%
+  of the true spread through from the starting noise. (At p0.05, n = 1 is a little above n = 2.)
+- **The spread flattens, it does not climb to 1.** p0.15: 0.49 at n = 8, 0.53 at n = 32. p0.05: 0.47 -> 0.53.
+  The change from n = 8 to 32 is +0.046 at p0.15 ("flat" by Claude's 0.05 line) and +0.055 at p0.05 (just over it,
+  "in between"). Neither is close to 1. So the step count is not the main cause of H3's flow narrowness.
+- **p = 0:** that prediction assumed the trained field matched the optimal one at tau = 0, and it does not. Small n
+  does not move the spread toward the truth: the least over-spread is n = 4 (7.6x); n = 1 and n = 32 are 9.75x.
+- **Training length is not the cause either** (`epochs_40_vs_20.csv`, 40-epoch minus 20-epoch flow at p0.15, paired
+  over the 62 items). Spread ratio: n = 4, 0.431 vs 0.466, -0.035 [-0.107, +0.032]; n = 32, 0.534 vs 0.568, -0.034
+  [-0.102, +0.028]. Energy score (higher is worse): n = 4, +0.204 [-0.124, +0.546]; n = 32, +0.233 [-0.049, +0.530].
+  Doubling training did not widen the spread; validation loss kept improving (0.312 -> 0.297) while the spread
+  didn't. (At n = 1 the 40-epoch head is even narrower: -0.053 [-0.100, -0.006].) One pair of training runs, so this
+  rules out "more epochs help" only at this size.
+- **Scope.** The sweep measures the final cost of a 5-step rollout. It rules out the step count, but it cannot tell a
+  per-step field that is too narrow from narrowness that builds up over the rollout. The truth files store only the
+  end of each rollout (no per-step latents or costs), so an H = 1 check needs new simulations, which were not run.
+  The safe claim is about the trained flow head, over a 5-step rollout.
 
 ## 2026-12-01 (evening): Predictions for ablate-p015 and seed 1 (written before the results)
 
@@ -130,6 +136,10 @@ simulation, 400k draws; reproduced by Claude (numpy, 400k draws, seed 0) to the 
 **3. Seed 1 (main-s1-lite, p0.15 first).** mix mean+std − det at p0.15 was +0.08 [−0.03, +0.19] on
 seed 0. **We report the pooled two-seed difference whatever seed 1 shows, and don't pick a seed after
 the fact.**
+
+**Addendum, 2026-12-01 ~20:48 (the predictions above are unchanged).** After the Euler sweep (20:40, before the
+ablation runs): n=1 does not collapse the samples (spread ratio 0.27 vs 0.43 at n=4, p0.15), so the n=1 cells
+test less spread, not zero spread. A cvar@n1 vs mean@n1 gap is not evidence against P2.
 
 ## 2026-12-01: Main grid, seed 0 (main-s0): det / mix / flow x {mean, mean+std, CVaR_0.25} x p 0 / 0.05 / 0.15
 
@@ -225,8 +235,8 @@ worst-10% −72.9 [−131.9, −8.9] at p0.15.
     evidence.
 - **What would change this:** seed 1 (main-s1-lite, tonight) showing the same p0.15 mix advantage, and
   the ablation's CVaR alpha sweep. The flow head being both worse calibrated (H3) and worse at planning
-  points at the flow head itself (under-dispersed, 40-epoch cap still improving) rather than at CVaR as
-  a cost.
+  points at the flow head itself (too narrow; see the Euler sweep entry for what does not explain it)
+  rather than at CVaR as a cost.
 
 ## 2026-12-01: H3 calibration of the p = 0.15 heads (seed 0), independently checked
 

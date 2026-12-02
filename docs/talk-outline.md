@@ -45,10 +45,11 @@ Figure (to make): pipeline diagram (encoder -> trunk -> head -> S rollouts -> sc
   exact field: sample std 0 / 0.63 / 0.94 / 0.98 at n = 1 / 2 / 4 / 8, target 1.005).
   -> *Data:* H3: flow at n = 4 predicts 0.40-0.47 of the true spread (coverage 0.31-0.36 vs 0.75). That is
   far below the toy's 0.94 at n = 4, so few steps are not the whole story. **Sweep over n (CPU):** the
-  spread ratio at p0.15 is 0.27 at n = 1 (not 0, so the learned field still uses the starting noise) and
-  0.53 at n = 32; it flattens near 0.5 and never climbs to 1. The learned field is the main cause, the
-  steps are a smaller part [`results/h3/euler/euler_steps.csv`]. Mix, which P2 does not cover, is also narrow
-  (0.61-0.69). Ablation: flow at n = 1 should behave like det (slide 10).
+  spread ratio at p0.15 goes 0.27 / 0.43 / 0.53 at n = 1 / 4 / 32. It flattens near 0.5, so the step count is not
+  the main cause. The trained field is not P2's optimal field: at n = 1 it still passes 27-36% of the true
+  spread through from the starting noise. The claim covers the trained flow head, over a 5-step rollout
+  (the truth has no per-step data) [`results/h3/euler/euler_steps.csv`]. Mix, which P2 does not cover, is also narrow
+  (0.61-0.69). Ablation: the n = 1 cells test less spread, not zero spread (slide 10).
 - **P3, the CVaR estimate is biased low.** With S i.i.d. samples, the mean of the `ceil(alpha S)` largest
   has expectation <= `CVaR_alpha` and converges as S -> infinity (13% / 7% / 4% low at
   S = 4 / 8 / 16: the midterm's 1-D toy).
@@ -89,9 +90,10 @@ Figure (exists): `results/phase0/spread/spread_ecdf.png` (final block error by k
 - Recipe: ≤ 40 epochs, early stopping (patience 3) on val, best-val weights.
 - Chosen epoch / epochs run [`results/main-s0/training_summary.txt`]: det 20/23, 4/7, 2/5; mix 8/11,
   8/11, 6/9 (p = 0, 0.05, 0.15).
-- **Flow hit the 40-epoch cap at every p and was still improving:** val loss fell 2.60% / 0.97% / 1.02%
-  over the last 5 epochs (p = 0 / 0.05 / 0.15), with a new best in 4-5 of 5 epochs. The flow head is
-  likely under-trained.
+- **Flow hit the 40-epoch cap at every p:** val loss fell 2.60% / 0.97% / 1.02% over the last 5 epochs
+  (p = 0 / 0.05 / 0.15). But longer training did not widen the spread. At p0.15, 40 vs 20 epochs: spread
+  ratio 0.43 vs 0.47 at n = 4 and 0.53 vs 0.57 at n = 32 (paired CIs cover 0). Validation loss kept
+  improving while the spread didn't [`results/h3/euler/epochs_40_vs_20.csv`].
 
 Figure (to make): val loss vs epoch per head (from `runs/*/train/*/metrics.jsonl`).
 
@@ -150,6 +152,9 @@ Figure (to make): coverage and spread ratio per head × p, with the perfect-mode
   gaps in the predicted direction are "consistent with", not confirmed.
 - **P2 (n = 1):** flow mean@n1 near det (45%). flow cvar@n1 = flow mean@n1, since the samples
   collapse. A large gap between the two means the learned field still uses eps at tau = 0 (a finding).
+  - *Added ~20:48, after the Euler sweep (20:40, before the ablation runs):* n=1 does not collapse the samples
+    (spread ratio 0.27 vs 0.43 at n=4, p0.15), so the n=1 cells test less spread, not zero spread. A cvar@n1 vs
+    mean@n1 gap is not evidence against P2.
 - **P3 / noise:** if CVaR@S32 beats CVaR@S8 (flow 33%, mix 44%) and reaches the S = 8 mean (flow 39%,
   mix 49%), estimator noise was hiding the risk signal. If it is about the same, what's left is the narrow
   spread (H3) or that risk aversion doesn't pay here. Flow CVaR_0.5@S8 should sit between 39% and 33%
@@ -167,8 +172,10 @@ Figure (to make tomorrow): `ablation_cells.png` with the predicted ranges marked
   *ranks* risk correctly (Spearman 0.81). Every number was re-derived by independent code.
 - **Didn't:** flow underperforms det at low p, and CVaR does not buy tail safety at S = 8.
 - **Why (hypotheses; the ablation tests the last two):** the predicted spread is roughly half the true
-  spread, so the tail CVaR sees is too mild to change plans. The sweep says more Euler steps do not fix
-  it (0.27 at n = 1, 0.53 at n = 32), so the learned field is the main cause. CVaR_0.25 at S = 8
+  spread, so the tail CVaR sees is too mild to change plans. More Euler steps do not fix it (0.27 at n = 1,
+  0.53 at n = 32) and doubling training did not either. What is left is the trained flow head, over a 5-step
+  rollout; the trained field is not P2's optimal field (at n = 1 it still passes 27-36% of the true spread
+  through from the starting noise). CVaR_0.25 at S = 8
   averages 2 samples and is biased low (P3, ~7% in the 1-D toy, ~10% for Gaussian outcomes).
 
 Figure: none (or a 3-row summary table).
@@ -182,13 +189,14 @@ Figure: none (or a 3-row summary table).
 - One environment (PushT), one kick type, physics randomization off. TwoRoom and drag/mass cut for
   budget.
 - H3 is open-loop on fixed plans; its CIs ignore the model's own sampling noise (moves Spearman by ≤ 0.06).
-- Flow capped at 40 epochs; mix/det stopped early on val loss, which may not track planning success.
+- Flow capped at 40 epochs (more epochs did not widen the spread); mix/det stopped early on val loss, which
+  may not track planning success. The flow-spread result is for a 5-step rollout, not a single step.
 
 ## 13. Next steps
 
 - Seed 1 (`main-s1-lite`, tonight) to firm up H1 for mix.
 - Calibrate the spread (temperature on flow noise or mixture weights, fit on H3 truth), then retest CVaR.
-- Train flow longer; sweep S in {8, 16, 32} and alpha with a calibrated head.
+- Sweep S in {8, 16, 32} and alpha with a calibrated head. Check H = 1 spread (needs new one-step truth).
 - Closed-loop risk metrics (collision/failure under kicks) beyond final cost; TwoRoom.
 
 ---

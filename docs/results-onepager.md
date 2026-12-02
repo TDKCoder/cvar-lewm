@@ -137,7 +137,11 @@ over-dispersed at p = 0. mix is better calibrated than flow at p = 0.05 and 0.15
 
 Euler-step sweep (`results/h3/euler/euler_steps.csv`, flow, S = 32): p0.15 spread ratio 0.27 / 0.33 / 0.43 / 0.49 /
 0.52 / 0.53 at n = 1 / 2 / 4 / 8 / 16 / 32 (p0.05: 0.36 / 0.33 / 0.40 / 0.47 / 0.51 / 0.53). It flattens near 0.5, so
-the learned field, more than the step count, makes flow too narrow; n = 1 is not 0, against P2.
+more steps are not the fix for the trained flow head, over a 5-step rollout. The trained field is not P2's
+optimal field: at n = 1 it still passes 27-36% of the true spread through from the starting noise. Training length:
+doubling it (20 to 40 epochs) did not widen the spread (p0.15, paired: -0.035 [-0.107, +0.032] at n = 4, -0.034
+[-0.102, +0.028] at n = 32); validation loss kept improving while the spread didn't
+(`results/h3/euler/epochs_40_vs_20.csv`).
 
 ## Caveats to state on the slide
 
