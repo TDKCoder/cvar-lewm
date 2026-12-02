@@ -15,6 +15,9 @@ whether it changes anything promised in the proposal.
     `tests/test_closed_loop.py::test_parse_cell_suffixes`). S is already in the log key. Analysis labels
     such cells `cvar0.25@S32` (`analysis/main_grid.py`), and `--ablate` adds the S = 32 comparisons.
   - Mix weights: `SKIP_TRAIN="mix-p0.15" REUSE_RUN=train-p0.15-s0-es`, the weights main-s0 evaluated.
+  - **Kept (Rohan, 2026-12-01 evening),** although it adds ~1 SU in a week where ~4.5 SU are needed and
+    at most ~5.3 may be left: for the talk, why H2 failed matters more than a second seed of a null
+    result. main-s1-lite still runs after it, p0.15 first (`PS="0.15 0"`), as far as the budget allows.
   - Not compared: mean at S = 32. The mean of 8 vs 32 samples differs only by Monte-Carlo noise in the
     score, so CVaR@S32 is compared with the S = 8 mean. A mean@S32 cell would cost another ~1 h of GPU.
   - Cost: plan time ~linear in samples per candidate (su_plan's `a + b P`; main-s0 measured 6.65 s flow /
