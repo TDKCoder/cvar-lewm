@@ -80,8 +80,13 @@ from n = 4 to n = 32 (paired, CIs below 0) at every p.
   over the 62 items). Spread ratio: n = 4, 0.431 vs 0.466, -0.035 [-0.107, +0.032]; n = 32, 0.534 vs 0.568, -0.034
   [-0.102, +0.028]. Energy score (higher is worse): n = 4, +0.204 [-0.124, +0.546]; n = 32, +0.233 [-0.049, +0.530].
   Doubling training did not widen the spread; validation loss kept improving (0.312 -> 0.297) while the spread
-  didn't. (At n = 1 the 40-epoch head is even narrower: -0.053 [-0.100, -0.006].) One pair of training runs, so this
-  rules out "more epochs help" only at this size.
+  didn't. One pair of training runs, so this rules out "more epochs help" only at this size.
+- **A hint at n = 1 (added ~20:50).** The one 40-vs-20 difference that clears 0 is at n = 1: -0.053 [-0.100, -0.006]
+  (alt seeds: -0.052 [-0.100, -0.006]). Longer training moved the n = 1 spread toward 0, which is the direction P2
+  predicts as the trained field approaches the optimal one. It barely clears 0 and is one of six step counts, so it
+  is a hint. At n >= 2 the alt seeds put the difference at -0.03 to -0.01 (same seeds: -0.03 to -0.04), all CIs
+  covering 0: no change. Talk point: longer training lowers val loss (0.312 -> 0.297) and moves the tau = 0 field
+  toward the theory, but doesn't widen the spread; the training loss isn't a calibration metric.
 - **Scope.** The sweep measures the final cost of a 5-step rollout. It rules out the step count, but it cannot tell a
   per-step field that is too narrow from narrowness that builds up over the rollout. The truth files store only the
   end of each rollout (no per-step latents or costs), so an H = 1 check needs new simulations, which were not run.

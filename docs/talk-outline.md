@@ -48,7 +48,14 @@ Figure (to make): pipeline diagram (encoder -> trunk -> head -> S rollouts -> sc
   spread ratio at p0.15 goes 0.27 / 0.43 / 0.53 at n = 1 / 4 / 32. It flattens near 0.5, so the step count is not
   the main cause. The trained field is not P2's optimal field: at n = 1 it still passes 27-36% of the true
   spread through from the starting noise. The claim covers the trained flow head, over a 5-step rollout
-  (the truth has no per-step data) [`results/h3/euler/euler_steps.csv`]. Mix, which P2 does not cover, is also narrow
+  (the truth has no per-step data) [`results/h3/euler/euler_steps.csv`].
+  **Training length:** the one 40-vs-20-epoch difference that clears 0 is at n = 1, -0.053 [-0.100, -0.006]
+  (alt seeds: -0.052 [-0.100, -0.006]): toward 0, the direction P2 predicts as the trained field approaches
+  the optimal one. It barely clears 0 and is one of six step counts, so call it a hint. At n >= 2 the alt seeds
+  put the difference at -0.03 to -0.01: no change.
+  *Talk point:* longer training lowers val loss (0.312 -> 0.297) and moves the tau = 0 field toward the theory,
+  but doesn't widen the spread; the training loss isn't a calibration metric
+  [`results/h3/euler/epochs_40_vs_20.csv`]. Mix, which P2 does not cover, is also narrow
   (0.61-0.69). Ablation: the n = 1 cells test less spread, not zero spread (slide 10).
 - **P3, the CVaR estimate is biased low.** With S i.i.d. samples, the mean of the `ceil(alpha S)` largest
   has expectation <= `CVaR_alpha` and converges as S -> infinity (13% / 7% / 4% low at
