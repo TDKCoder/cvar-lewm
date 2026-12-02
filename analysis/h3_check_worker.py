@@ -57,6 +57,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--ckpts", nargs="+", required=True)
     ap.add_argument("--S", type=int, nargs="+", default=[32, 8])
+    ap.add_argument("--euler-steps", type=int, nargs="+", default=[4],
+                    help="flow: Euler steps n (default 4 = H3, outputs unchanged). Noise is drawn before the steps, so every n "
+                         "starts from the same eps. Other heads ignore n: only the first value is used for them.")
     a = ap.parse_args(argv)
     if "CVL_NCPU" in os.environ:
         torch.set_num_threads(int(os.environ["CVL_NCPU"]))
@@ -98,9 +101,9 @@ def main(argv=None) -> int:
         hm.load_state_dict(blob["model"])
         hm.eval()
         run = f"{ck.parent.parent.name}__{ck.parent.name}"
-        for S in (a.S if head != "det" else a.S[:1]):
+        for S, n in [(S, n) for S in (a.S if head != "det" else a.S[:1]) for n in (a.euler_steps if head == "flow" else a.euler_steps[:1])]:
             for tag, salt in (("same", 0xE5C0), ("alt", 0xA17C)):
-                rc = RiskCostModel(lewm, hm, S=S, cost="mean", n_euler=4)
+                rc = RiskCostModel(lewm, hm, S=S, cost="mean", n_euler=n)
                 t0 = time.time()
                 items = []
                 for i in range(len(t["z0"])):
@@ -115,11 +118,12 @@ def main(argv=None) -> int:
                     items.append(dict(i=i, pair=int(t["item_pair"][i]), segment=int(t["item_segment"][i]),
                                       c_pred=((X - zg) ** 2).sum(1).tolist(), c_true=t["c_true"][i].astype(float).tolist(),
                                       es_v=es_v, es_u=es_u, ts_v=ts_v, ts_u=ts_u))
-                rec = dict(run=run, ckpt=str(ck), head=head, p=p, S=rc.S, tag=tag, salt=salt,
+                rec = dict(run=run, ckpt=str(ck), head=head, p=p, S=rc.S, n_euler=n, tag=tag, salt=salt,
                            chosen_epoch=meta.get("chosen_epoch"), epochs_run=meta.get("epochs_run"),
                            seconds=round(time.time() - t0, 1), items=items)
-                (out / f"{run}__S{rc.S}__{tag}.json").write_text(json.dumps(rec))
-                print(f"[h3-check] {run} S={rc.S} {tag}: mean ES_V {np.mean([x['es_v'] for x in items]):.4f} "
+                nt = "" if n == 4 else f"__n{n}"          # n = 4 keeps H3's file name
+                (out / f"{run}__S{rc.S}{nt}__{tag}.json").write_text(json.dumps(rec))
+                print(f"[h3-check] {run} S={rc.S} n={n} {tag}: mean ES_V {np.mean([x['es_v'] for x in items]):.4f} "
                       f"ES_U {np.mean([x['es_u'] for x in items]):.4f} ({rec['seconds']} s)", flush=True)
     print("[h3-check] done", flush=True)
     return 0

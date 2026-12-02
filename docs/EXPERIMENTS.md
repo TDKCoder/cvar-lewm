@@ -4,6 +4,39 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-01 (evening): H3 vs flow Euler steps (read-out written before the run)
+
+Rohan asked for a sweep over the number of Euler steps on the flow head, CPU worker only, no GPU. **No
+result of this sweep exists yet** when this is committed. Results go below the line.
+
+**Setup.** `analysis/h3_check_worker.py --euler-steps 1 2 4 8 16 32` (default 4 reproduces H3), flow heads
+of main-s0 at p = 0, 0.05, 0.15, plus the 20-epoch flow head (`train-p0.15-s0-es`) as a second p = 0.15
+line. Same truth files, S = 32, item seeds and noise as H3 ("same" seeds; "alt" seeds show the noise of the
+measurement). The noise is drawn before the Euler steps, so every n uses the same starting noise.
+
+**Sanity check, before reading any other row.** The n = 4 row must reproduce H3's flow numbers for that
+p: every raw predicted cost to 1e-5 (relative), coverage exactly, spread ratio and energy score to 1e-4.
+If not, stop.
+
+**Read-out (Rohan's rules).**
+- **P2 says:** spread ratio near 0 at n = 1, rising with n.
+- **Keeps climbing toward 1 by n = 16-32:** the number of steps is the main cause of H3's flow
+  under-dispersion.
+- **Flattens near 0.4-0.5 by n = 8:** the learned field is the cause, not the steps (the 1-D toy is at
+  0.98 by n = 8).
+- **p = 0, where flow is over-dispersed:** small n should move the spread toward the truth.
+
+**What counts as which (Claude's numbers, for the cases in between):** "flat by n = 8" = the ratio
+changes by less than 0.05 from n = 8 to n = 32. "Climbing toward 1" = 0.8 or more at n = 32. Anything else
+is reported as "in between", with the ratio at n = 32. A spread at n = 1 that is clearly above 0 (say
+> 0.1) means the learned field still depends on the starting noise at tau = 0 (a finding about P2, not a
+bug).
+
+**Caveats.** The toy is one step in 1-D with the exact field. Here it is a 5-step rollout of a learned
+field, measured by the spread of the final *cost*, so only the shape (rise, then flat or not) compares.
+
+**Results:** (filled in after the run)
+
 ## 2026-12-01 (evening): Predictions for ablate-p015 and seed 1 (written before the results)
 
 Written and committed before tonight's chain starts (01:05 Dec 2): Rohan's predictions, recorded by
