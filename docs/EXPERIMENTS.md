@@ -4,6 +4,56 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-01 (evening): Predictions for ablate-p015 and seed 1 (written before the results)
+
+Written and committed before tonight's chain starts (01:05 Dec 2): Rohan's predictions, recorded by
+Claude. **None of the ablation or seed-1 results exist yet.** They are compared with these when they
+come in, and these are not edited afterwards.
+
+**Resolution.** n = 100 pairs per cell, and the paired CI half-width is about ±0.10 success (seed 0:
+e.g. flow CVaR − mean at p0.15, −0.06 [−0.13, +0.01]; flow mean − det, −0.06 [−0.17, +0.05]). Only gaps
+of about **0.12 or more** can show. A smaller gap in the predicted direction is "consistent with", not
+confirmed.
+
+Seed-0 reference cells at p0.15 (`results/main-s0/tables/tables.md`): det 45%, flow mean 39%, flow
+CVaR_0.25 33%, mix mean 49%, mix CVaR_0.25 44% (S = 8, flow n_euler 4).
+
+**1. P2, one Euler step returns the mean (flow mean@n1, cvar:0.25@n1).**
+- flow mean@n1 lands near det (45%) if the learned field ignores eps at tau = 0.
+- flow cvar@n1 matches flow mean@n1, because the samples collapse to one point and every score of
+  them is the same.
+- If cvar@n1 and mean@n1 differ by a lot, the learned field still depends on eps at tau = 0. Report
+  that as a finding.
+- Direct check of the collapse: the episode log does not record each plan's sample spread (`plan_costs`
+  = the mean CEM score per call), so spread at n = 1 comes from H3 (see below), not from these cells.
+
+**2. P3 / estimator noise (cvar:0.25@s32 for flow and mix, flow cvar:0.5).** Gaussian outcomes with
+spread sigma, estimators as the planner computes them (mean+std with the population std). Rohan's
+simulation, 400k draws; reproduced by Claude (numpy, 400k draws, seed 0) to the digits below:
+
+| estimator | E[score] − mu | sd of the score | target |
+|---|---|---|---|
+| S = 8 mean | 0 | 0.35 sigma | 0 |
+| S = 8 mean+std | +0.90 sigma | 0.43 sigma | |
+| S = 8 CVaR_0.25 (top 2 of 8) | +1.14 sigma | 0.50 sigma | CVaR_0.25 = 1.27 sigma |
+| S = 8 CVaR_0.5 (top 4 of 8) | +0.73 sigma | 0.41 sigma | CVaR_0.5 = 0.80 sigma |
+| S = 32 CVaR_0.25 (top 8 of 32) | +1.24 sigma | 0.25 sigma | 1.27 sigma |
+
+- At S = 8 the bias trims the risk penalty by ~10%. The bigger issue is noise: 1.4x the mean's sd,
+  and CEM's argmin over candidates amplifies it.
+- **Read-out.**
+  - If CVaR@S32 beats CVaR@S8 (flow 33%, mix 44%) and reaches the S = 8 mean (flow 39%, mix 49%),
+    estimator noise was hiding the risk signal.
+  - If CVaR@S32 is about the same as CVaR@S8, neither bias nor noise explains H2. What's left is the
+    heads' narrow spread (H3) or that risk aversion doesn't pay on this task.
+  - If noise is the story, flow CVaR_0.5@S8 should sit between flow mean (39%) and flow CVaR_0.25 (33%).
+  - With a ±0.10 resolution, 33 -> 39 (flow) and 44 -> 49 (mix) are about half a CI. A move of that
+    size is "consistent with", not confirmed.
+
+**3. Seed 1 (main-s1-lite, p0.15 first).** mix mean+std − det at p0.15 was +0.08 [−0.03, +0.19] on
+seed 0. **We report the pooled two-seed difference whatever seed 1 shows, and don't pick a seed after
+the fact.**
+
 ## 2026-12-01: Main grid, seed 0 (main-s0): det / mix / flow x {mean, mean+std, CVaR_0.25} x p 0 / 0.05 / 0.15
 
 **Question:** H1 (stochastic heads match det at p = 0 and pull ahead as p grows) and H2 (CVaR lowers

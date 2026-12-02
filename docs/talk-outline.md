@@ -50,8 +50,17 @@ Figure (to make): pipeline diagram (encoder -> trunk -> head -> S rollouts -> sc
 - **P3, the CVaR estimate is biased low.** With S i.i.d. samples, the mean of the `ceil(alpha S)` largest
   has expectation <= `CVaR_alpha` and converges as S -> infinity (toy: 13% / 7% / 4% low at
   S = 4 / 8 / 16).
-  -> *Data:* the grid's CVaR_0.25 at S = 8 is the mean of the top 2 of 8 samples. The S = 32 ablation cells
-  test whether a less biased estimate rescues H2 (slide 10).
+  **The bias is small; the noise isn't** (Gaussian outcomes, spread sigma, 400k draws):
+
+  | S = 8 estimator | E − mu | sd | | S = 32 CVaR_0.25 |
+  |---|---|---|---|---|
+  | mean | 0 | 0.35 sigma | | E − mu = 1.24 sigma (target 1.27) |
+  | mean+std | 0.90 sigma | 0.43 sigma | | sd 0.25 sigma |
+  | CVaR_0.25 (top 2) | 1.14 sigma (target 1.27) | 0.50 sigma | | |
+  | CVaR_0.5 (top 4) | 0.73 sigma (target 0.80) | 0.41 sigma | | |
+
+  -> *Data:* the grid's CVaR_0.25 at S = 8 is ~10% short of the true penalty but 1.4x as noisy as the mean,
+  and CEM's argmin amplifies the noise. The S = 32 cells halve the noise (slide 10).
 
 Figure: none (equations), or the 1-D toy's sample std vs n if you have the plot from the midterm.
 
@@ -131,15 +140,22 @@ Figure (exists): `results/main-s0/figs/forest_worst10.png`.
 
 Figure (to make): coverage and spread ratio per head × p, with the perfect-model line at 0.75 / 1.
 
-## 10. Ablation: few samples or too-narrow spread? (placeholder, runs tonight)
+## 10. Ablation and seed 1: predictions written before the results (numbers TBD, run tonight)
 
-- Cells (flow and mix, p0.15, seed 0): flow mean and CVaR at 1 Euler step (P2: should act like det);
-  flow CVaR alpha 0.5; **CVaR_0.25 at S = 32 for flow and mix** (P3).
-- Read-out: if CVaR@S32 − mean improves on CVaR@S8 − mean, the estimator's bias and noise (P3) were the
-  bottleneck; if not, the narrow predicted spread (P2, slide 9) is. Flow@n1 vs det checks P2 directly.
-- Numbers: TBD [`results/ablate-p015/`, `analysis/main_grid.py --ablate`].
+- **Resolution:** 100 pairs, paired CI about ±0.10, so only gaps of about 0.12 or more can show. Smaller
+  gaps in the predicted direction are "consistent with", not confirmed.
+- **P2 (n = 1):** flow mean@n1 near det (45%). flow cvar@n1 = flow mean@n1, since the samples
+  collapse. A large gap between the two means the learned field still uses eps at tau = 0 (a finding).
+- **P3 / noise:** if CVaR@S32 beats CVaR@S8 (flow 33%, mix 44%) and reaches the S = 8 mean (flow 39%,
+  mix 49%), estimator noise was hiding the risk signal. If it is about the same, what's left is the narrow
+  spread (H3) or that risk aversion doesn't pay here. Flow CVaR_0.5@S8 should sit between 39% and 33%
+  if noise is the story.
+- **Seed 1:** mix mean+std − det at p0.15 (seed 0: +0.08 [−0.03, +0.19]) is reported pooled over both
+  seeds, whatever seed 1 shows.
 
-Figure (to make tomorrow): `ablation_cells.png`, `ablation_forest_success.png`.
+Source: `docs/EXPERIMENTS.md`, "Predictions for ablate-p015 and seed 1 (written before the results)".
+Results: `results/ablate-p015/`, `analysis/main_grid.py --ablate`.
+Figure (to make tomorrow): `ablation_cells.png` with the predicted ranges marked, `ablation_forest_success.png`.
 
 ## 11. What worked, what didn't, why (our reading)
 
