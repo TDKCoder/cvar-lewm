@@ -4,6 +4,36 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-02 (15:5x): Plan and predictions: spread-kappa and p015-more-pairs (written before either runs)
+
+**Who decided what, and when.** Rohan states that Rohan decided this plan at 15:47, before having seen any seed-1
+results. For the record, what the log shows: the seed-1 results were committed and pushed at 15:42:36 (`329a866`) and
+Claude also reported them in the chat; Claude, who writes this entry and the code, had seen them. Git can show when
+things were committed, not who had read what, so the 15:47 statement is Rohan's own. At the time of this entry, no kappa
+sweep and neither job has run.
+
+**Resolution, as before.** 100 pairs: paired CI about +-0.10, so only gaps of about 0.12 or more can show. Smaller gaps in
+the predicted direction are "consistent with", not confirmed.
+
+**Job A, spread-kappa (tests "the narrow spread is why CVaR doesn't help").** p0.15, seed-0 weights, pairs 100-199, S = 8.
+After each rollout step the samples of a candidate are pushed away from their mean: `z_s <- zbar + kappa (z_s - zbar)`
+(`zbar` = mean of the S samples for that candidate). kappa = 1 is today's planner. Cells: mix {mean, CVaR_0.25}@k and flow
+{mean, CVaR_0.25}@k.
+- **Choosing kappa:** H3 truth at p0.15 (S = 32, n = 4), kappa in {1, 1.5, 2, 2.5, 3}; each head gets the kappa whose spread
+  ratio is closest to 1 (ties: the smaller). One number per head is fitted; the report says whether the H3 items come from
+  pairs 100-199.
+- **Read-outs:**
+  - CVaR@k beats mean@k, or beats CVaR at kappa = 1 (mix 44%, flow 33%): the narrow spread was hiding the value of risk aversion.
+  - CVaR@k about equal to CVaR at kappa = 1 and not above mean@k: risk aversion doesn't pay on this task even with a
+    calibrated spread.
+  - P1 note: mean is expected cost, which includes tr Sigma, so mean@k also charges spread more.
+
+**Job B, p015-more-pairs (lower priority, for the final report, not the talk).** Eval only, p0.15, seed-0 and seed-1 weights, on
+fresh pairs (not used in training, validation, H3 or kick calibration). Cells: det mean; mix {mean, mean+std, CVaR_0.25}; flow
+{mean, mean+std, CVaR_0.25}.
+- **Read-out:** the final p0.15 numbers pool all pairs and both seeds and are reported whatever they show. The pairs-100-199 numbers
+  and the pre-registered seeds 0+1 number stay as reported.
+
 ## 2026-12-02: Seed 1 (main-s1 lite) and the pooled result, p0.15 and p0
 
 **What ran.** `main-s1-lite`: new det, mix and flow heads trained with seed 1, then 1,400 episodes (7 cells x 2 values of p
