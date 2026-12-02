@@ -4,6 +4,103 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-01: Main grid, seed 0 (main-s0): det / mix / flow x {mean, mean+std, CVaR_0.25} x p 0 / 0.05 / 0.15
+
+**Question:** H1 (stochastic heads match det at p = 0 and pull ahead as p grows) and H2 (CVaR lowers
+worst-10% cost and failure at a small cost in success), seed 0.
+
+**Setup:**
+- Job `jobs/submitted/main-s0.sh`, run dir `runs/main-s0`, snapshot commit `9ef6a75` (+3 uncommitted
+  non-code files). Submitted 01:05 by `submit_at.sh`, NVIDIA RTX A5000, finished 08:59:19 with
+  `done; failed phases: none`.
+- Grid: pairs 100-199, eval seed 0 (= training seed), medium kicks, S = 8, flow n_euler 4, CRN across
+  cells of a pair. 2,100 episodes = 3 p x 7 cells x 100.
+- Heads, chosen epoch / epochs run (<= 40, patience 3, best val; `results/main-s0/training_summary.txt`):
+
+  | p | det | mix | flow |
+  |---|---|---|---|
+  | 0 | 20 / 23 | 8 / 11 | 40 / 40 (cap) |
+  | 0.05 | 4 / 7 | 8 / 11 | 40 / 40 (cap) |
+  | 0.15 | 2 / 5 (train-p0.15-s0-es) | 6 / 9 (train-p0.15-s0-es) | 40 / 40 (cap) |
+
+  Flow's val loss over its last 5 epochs (35 -> 40) fell 2.60% (p0), 0.97% (p0.05), 1.02% (p0.15):
+  0.1-0.4% per epoch, a new best in 4-5 of those epochs. Still improving, slowly.
+- Comparison: the seed-0 reference row (pretrained LeWM, same pairs and kicks).
+
+**Commands:**
+```
+scripts/sync.sh pull "main-s0"
+A=.claude/skills/report-results/scripts; P=.venv-analysis/bin/python
+$P $A/aggregate.py runs/main-s0/grid runs/main-ref-pretrained-pusht/reference --seeds 0 --diff p --diff head --out results/main-s0
+$P $A/verify_summary.py runs/main-s0/grid runs/main-ref-pretrained-pusht/reference results/main-s0/summary.csv --seeds 0
+$P analysis/main_grid.py runs/main-s0/grid --ref runs/main-ref-pretrained-pusht/reference --seeds 0 --out results/main-s0/figs
+$P analysis/check_main_grid.py --smoke runs/main-s0/grid        # CHECK_MAIN_GRID: PASS
+```
+
+**Verification:** VERIFY FAIL, 1 problem out of 24 cells (2,400 episodes):
+- **The problem:** the worst-10% CI of mix CVaR at p0. aggregate gives [51.92, 237.6], the verifier
+  [49.2, 239.4]: a gap of 2.7 against a tolerance of 2.6, on the lower bound.
+- **Monte-Carlo noise, not a bug.** That cell's top decile hinges on 4 costs (150, 247, 280, 397).
+  Twenty bootstrap reruns at the verifier's B = 4000 put the lower bound anywhere in 47.3-53.9
+  (sd 1.4), and both values lie inside that range.
+- Every count, success rate, worst-10% point estimate and every other CI matches. The tolerance was
+  not changed. Report that CI as ~[50, 238].
+- **Cross-checks:**
+  - Paired differences come from `analysis/main_grid.py` (aggregate's `--diff head/cost` forms none
+    here: those cells also differ in alpha, S and n_euler). Its cells equal aggregate's, and a plain
+    loop reproduces every paired point estimate.
+  - Kick exposure is comparable: at each p, all 7 cells' realized full-kick-rate CIs overlap
+    (`results/main-s0/figs/kick_check.csv`; full rate 0.037-0.043 at p0.05, 0.121-0.126 at p0.15).
+
+**Results (success % [95% CI], n = 100 pairs per cell; `results/main-s0/summary.csv`):**
+
+| p | ref (pretrained) | det | mix mean | mix mean+std | mix CVaR | flow mean | flow mean+std | flow CVaR |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 86.0 [79, 92] | **94.0** [89, 98] | 92.0 [86, 97] | 90.0 [84, 95] | 87.0 [80, 93] | 88.0 [81, 94] | 89.0 [83, 95] | 86.0 [79, 92] |
+| 0.05 | 74.0 [65, 82] | **79.0** [71, 87] | 76.0 [67, 84] | 65.0 [56, 74] | 65.0 [56, 74] | 63.0 [53, 72] | 67.0 [58, 76] | 73.0 [64, 81] |
+| 0.15 | 45.0 [35, 55] | 45.0 [35, 55] | 49.0 [39, 59] | **53.0** [43, 63] | 44.0 [34, 54] | 39.0 [30, 49] | 37.0 [28, 47] | 33.0 [24, 42] |
+
+Worst-10% final cost (lower is better): p0.15 det 350.0 [298.4, 401.6], mix mean 391.3, mix CVaR 363.8,
+flow mean 405.6, flow CVaR 408.8, ref 422.8 [362.9, 464.1]. All cells: `results/main-s0/summary.md`.
+Plan time per call: det 1.04 s, mix 6.10 s, flow 6.63-6.65 s.
+
+**Paired differences (A − B over the 100 pairs, 95% pair-bootstrap CI; `results/main-s0/figs/diffs.csv`):**
+
+| p | mix mean − det | flow mean − det | mix CVaR − mix mean: success ; worst-10% | flow CVaR − flow mean: success ; worst-10% |
+|---|---|---|---|---|
+| 0 | −0.02 [−0.08, +0.04] | −0.06 [−0.12, −0.01] | −0.05 [−0.12, +0.01] ; +50.0 [+0.2, +115.7] | −0.02 [−0.09, +0.05] ; −6.7 [−74.5, +63.3] |
+| 0.05 | −0.03 [−0.12, +0.06] | −0.16 [−0.25, −0.07] | −0.11 [−0.20, −0.02] ; −16.5 [−63.4, +36.6] | +0.10 [+0.01, +0.19] ; −60.3 [−123.2, +6.0] |
+| 0.15 | +0.04 [−0.05, +0.13] | −0.06 [−0.17, +0.05] | −0.05 [−0.14, +0.03] ; −27.5 [−108.3, +55.7] | −0.06 [−0.13, +0.01] ; +3.1 [−22.6, +28.9] |
+
+Does a head pull ahead as p grows? The difference-in-differences of success, paired over pairs:
+
+  DiD_g = (s_head,g(0.15) − s_det,g(0.15)) − (s_head,g(0) − s_det,g(0))
+
+Mean over the 100 pairs, CI by bootstrap over pairs (`results/main-s0/did.txt`):
+- mix mean +0.06 [−0.05, +0.17]; mix mean+std +0.12 [−0.01, +0.25];
+- flow mean +0.00 [−0.11, +0.12]; flow CVaR −0.04 [−0.17, +0.10].
+
+Fine-tuned det − pretrained ref: success +0.08 [+0.01, +0.15] at p0, +0.00 [−0.10, +0.10] at p0.15;
+worst-10% −72.9 [−131.9, −8.9] at p0.15.
+
+**Verdict** (rules: decision 2026-12-01; support needs a 95% CI excluding 0):
+- **H1: not supported for flow, inconclusive for mix.**
+  - flow is worse than det at p0 (−0.06 [−0.12, −0.01]) and p0.05 (−0.16 [−0.25, −0.07]), and not
+    ahead at p0.15.
+  - mix matches det at p0 (CI within ±0.10). It is +0.04 at p0.15 (mean+std +0.08) with CIs including
+    0, and its DiD is positive but includes 0.
+- **H2: not supported.**
+  - In none of the 6 head x p comparisons does CVaR lower the worst-10% cost with a CI excluding 0.
+  - At p0 it raises it for mix (+50.0 [+0.2, +115.7]).
+  - It costs mix 5-11 points of success.
+  - The one favorable cell is flow at p0.05 (success +0.10 [+0.01, +0.19], worst-10% −60 [−123, +6]).
+    With 12 tests at the 95% level, one such result is about what chance alone gives, so it is not
+    evidence.
+- **What would change this:** seed 1 (main-s1-lite, tonight) showing the same p0.15 mix advantage, and
+  the ablation's CVaR alpha sweep. The flow head being both worse calibrated (H3) and worse at planning
+  points at the flow head itself (under-dispersed, 40-epoch cap still improving) rather than at CVaR as
+  a cost.
+
 ## 2026-12-01: H3 calibration of the p = 0.15 heads (seed 0), independently checked
 
 **Question (H3):** does the planner's predicted spread track the simulator's realized spread?

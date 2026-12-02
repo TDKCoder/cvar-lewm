@@ -6,8 +6,12 @@
 #
 # What: main-s1 restricted to p in {0.15, 0} (the fallback if the budget looks short Tue morning).
 #   Same run dir runs/main-s1, so a later main-s1 adds only p0.05. 1,400 grid episodes.
-# SU: expected 4.0 GPU-h -> 2.5 SU off-peak (with 1.25x buffer); pessimistic 6.7 GPU-h -> 4.2 SU.
-#   est_hours 7.
+# SU (re-estimated 2026-12-01 from main-s0's measured phases, runs/main-s0/env.txt, A5000, minutes):
+#   train 3 heads at one p: 77.7 (p0), 61.7 (p0.05); p0.15 flow alone 42.1. Eval per p (det + flow + mix):
+#   p0.15 3.4 + 58.2 + 50.6 = 112; p0 2.3 + 41.2 + 37.4 = 81.
+#   lite = train p0.15 (~62) + eval p0.15 (112) + train p0 (78) + eval p0 (81) + start ~2 = ~5.6 h
+#   -> ~2.8 SU off-peak; pessimistic +20% (more det epochs, slower node) 6.7 h -> 3.4 SU.
+#   est_hours 7 (runtime limit 8.9 h). (Old estimate, from su_plan: expected 4.0 GPU-h -> 2.5 SU.)
 #
 # CPU smoke + resume tests (worker, 2026-11-30 18:43-18:51, tests/main_jobs_smoke.sh, log runs/_bg/smoke-main3.log;
 #   smoke data, 2 pairs, CEM 30 x 3, heads trained <= 8 epochs of 5 steps):

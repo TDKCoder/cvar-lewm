@@ -25,34 +25,47 @@ Kicks cost the planner 39 points of success from p = 0 to 0.15 (paired, +0.39 [+
 
 ## H1: stochastic heads match det at p = 0 and pull ahead as p grows
 
-Test: paired success difference (stochastic head with the mean score) − det, per p; the trend from
-p = 0 to 0.15. Source: `results/main-s0/figs/diffs.csv` (+ seed 1 when run), figure `success_vs_p.png`.
+Test: paired success difference (stochastic head, mean score) − det, per p; and the paired
+difference-in-differences from p = 0 to 0.15. Seed 0, 100 pairs per cell. Sources: cells
+`results/main-s0/summary.csv` (VERIFY: 1 Monte-Carlo near-miss on one worst-10% CI, explained in
+EXPERIMENTS 2026-12-01), differences `results/main-s0/figs/diffs.csv`, DiD `results/main-s0/did.txt`.
+Figures: `results/main-s0/figs/success_vs_p.png`, `forest_success.png`.
 
-| p | flow mean − det | mix mean − det | det − ref (sanity: fine-tuned det vs pretrained) |
+Success % (n = 100):
+
+| p | ref | det | mix mean | mix mean+std | flow mean |
+|---|---|---|---|---|---|
+| 0 | 86.0 | **94.0** [89, 98] | 92.0 [86, 97] | 90.0 [84, 95] | 88.0 [81, 94] |
+| 0.05 | 74.0 | **79.0** [71, 87] | 76.0 [67, 84] | 65.0 [56, 74] | 63.0 [53, 72] |
+| 0.15 | 45.0 | 45.0 [35, 55] | 49.0 [39, 59] | **53.0** [43, 63] | 39.0 [30, 49] |
+
+| p | mix mean − det | flow mean − det | det − ref |
 |---|---|---|---|
-| 0 | TBD | TBD | TBD |
-| 0.05 | TBD | TBD | TBD |
-| 0.15 | −0.06 [−0.17, +0.05] | +0.04 [−0.05, +0.13] | 0.00 [−0.10, +0.10] (worst-10% −72.9 [−131.9, −8.9]) |
+| 0 | −0.02 [−0.08, +0.04] | −0.06 [−0.12, −0.01] | +0.08 [+0.01, +0.15] |
+| 0.05 | −0.03 [−0.12, +0.06] | −0.16 [−0.25, −0.07] | +0.05 [−0.05, +0.14] |
+| 0.15 | +0.04 [−0.05, +0.13] | −0.06 [−0.17, +0.05] | 0.00 [−0.10, +0.10] (worst-10% −72.9 [−131.9, −8.9]) |
 
-p = 0.15 cells (seed 0, 100 pairs; `aggregate.py` VERIFY PASS on the 700 episodes, 2026-12-01 03:55): success
-det 45.0 [35, 55], mix mean 49.0 [39, 59], mix mean+std 53.0 [43, 63], mix CVaR 44.0 [34, 54], flow mean 39.0
-[30, 49], flow mean+std 37.0 [28, 47], flow CVaR 33.0 [24, 42]; pretrained ref (seed 0) 45.0 [35, 55].
-Differences from `analysis/main_grid.py` (cross-checked against aggregate.py, CHECK_MAIN_GRID PASS).
+DiD (p0.15 vs p0, vs det): mix mean +0.06 [−0.05, +0.17], mix mean+std +0.12 [−0.01, +0.25], flow mean
++0.00 [−0.11, +0.12].
 
-Verdict (one line): TBD (p = 0.15 alone: no stochastic head is ahead of det; flow CVaR is behind it,
-−0.12 [−0.22, −0.02]).
+Verdict (one line): **not supported for flow** (below det at p = 0 and 0.05); **inconclusive for mix**
+(matches det at p = 0, ahead by 4-8 points at p = 0.15 with CIs that include 0); seed 1 decides.
 
 ## H2: for a fixed head, CVaR lowers worst-10% cost and failure at a small cost in mean success
 
 Test: paired CVaR_0.25 − mean within each head, per p: worst-10% final cost (want < 0), success
-(want ≥ −small; failure rate = 1 − success). Plus mean+std − mean as the simpler risk score.
-Source: `results/main-s0/figs/diffs.csv`, figure `forest_worst10.png`, `forest_success.png`.
+(want ≥ −small; failure rate = 1 − success). Source: `results/main-s0/figs/diffs.csv`, figures
+`forest_worst10.png`, `forest_success.png`.
 
 | p | flow: Δ worst-10% | flow: Δ success | mix: Δ worst-10% | mix: Δ success |
 |---|---|---|---|---|
-| 0 | TBD | TBD | TBD | TBD |
-| 0.05 | TBD | TBD | TBD | TBD |
+| 0 | −6.7 [−74.5, +63.3] | −0.02 [−0.09, +0.05] | +50.0 [+0.2, +115.7] | −0.05 [−0.12, +0.01] |
+| 0.05 | −60.3 [−123.2, +6.0] | +0.10 [+0.01, +0.19] | −16.5 [−63.4, +36.6] | −0.11 [−0.20, −0.02] |
 | 0.15 | +3.1 [−22.6, +28.9] | −0.06 [−0.13, +0.01] | −27.5 [−108.3, +55.7] | −0.05 [−0.14, +0.03] |
+
+Verdict (one line): **not supported**: CVaR never lowers the worst-10% cost with a CI excluding 0 and
+costs mix 5-11 points of success; flow at p = 0.05 is the one favorable cell, about what chance gives
+across 12 tests.
 
 Ablation (flow, p = 0.15, seed 0; `results/ablate-p015/`): n_euler = 1 (Proposition 2: few-step flow
 collapses toward the mean, so CVaR should do little) and CVaR alpha in {0.1, 0.25, 0.5}.
@@ -64,8 +77,7 @@ collapses toward the mean, so CVaR should do little) and CVaR alpha in {0.1, 0.2
 | cvar0.1 | TBD | TBD | TBD |
 | cvar0.5 | TBD | TBD | TBD |
 
-Verdict (one line): TBD (p = 0.15 alone: inconclusive; CVaR does not lower the worst-10% cost of either
-head, and costs 5-6 points of success, CIs include 0).
+Ablation verdict: TBD (tonight's chain).
 
 ## H3: predicted spread tracks realized spread
 

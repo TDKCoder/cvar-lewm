@@ -100,8 +100,17 @@ After it finishes: tell me "job <name> finished"; I'll sync.sh pull it and run /
     and exit non-zero on failures (jobs/lib/main_pipeline.sh and ref-pretrained-pusht.sh do).
   - Logs: git-ignored `logs/submit_at-<date>-<time>.log`. Test: `bash tests/submit_at_sim.sh` (local,
     fake cluster). After a chain, commit the job moves and the ledger notes it wrote.
-- **A finished pod (Completed/Error) still holds the 1-GPU quota** (and may bill) until it is
-  deleted: tell Rohan to delete it as soon as a job ends (submit_at.sh deletes the ones it submitted).
+- **Delete finished pods immediately.** A Completed/Error pod holds the 1-GPU quota and may bill
+  until deleted (main-s0 sat Completed 7.2 h on 2026-12-01, up to ~3.7 SU). submit_at.sh deletes the
+  pods it submitted as soon as it sees them end; otherwise tell Rohan the moment a job's env.txt shows
+  `done` (or the expected end time passes) so he deletes it.
+- **The laptop must not sleep while a chain runs** (decision 2026-12-01): the chain is a laptop process;
+  asleep, it stops polling, the SSH connection dies, and the next jobs are never submitted. When you
+  hand Rohan chain commands, remind him: plugged in, sleep "Never" on AC, lid close "Do nothing", until
+  the last job has ended and been deleted (give the expected time).
+- **Estimate from measured phases.** After a job with the same phases has run, take its per-phase times
+  from `runs/<job>/env.txt` (`phase ... exit` lines), not su_plan, and check every job's runtime limit
+  (1.25 x est_hours + 10 min) against them: a limit stop (exit 75) also stops a chain.
 - **Storage.** `~/private` has a per-user quota (about 25 GB; `Disk quota exceeded` stopped writes on
   2026-11-30 at 23 GB used plus our smoke runs). A job that can't write crashes or stalls.
   - Smoke tests delete their model files when done.

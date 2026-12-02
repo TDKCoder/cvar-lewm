@@ -3,6 +3,37 @@
 Newest on top. Format: `## YYYY-MM-DD: <choice>` then context, options considered, why, and
 whether it changes anything promised in the proposal.
 
+## 2026-12-01 (afternoon): the laptop slept during the chain; delete finished pods immediately
+
+- **What happened.** main-s0 (submitted 01:05 by `submit_at.sh`) ran cleanly and finished at 08:59:19.
+  - 2,100 episodes, `done; failed phases: none`.
+  - The chain's 5-min polls stopped after 07:40, because Rohan's laptop went to sleep.
+  - At 13:33 the laptop woke, the script found the shared SSH connection gone, and it stopped, as designed.
+  - ablate-p015 and main-s1-lite were never submitted.
+  - The finished pod sat Completed from 08:59 to 16:10 (~7.2 h) until Rohan deleted it.
+- **Cost.** Off-peak 08:59-16:00 (7.0 h x 0.5) plus peak 16:00-16:10 (0.17 h x 1) = ~3.7 SU, if
+  finished pods bill (the "high" assumption of 2026-11-30; the dashboard is still down, so unknown).
+- **SU left this week (estimate, ledger only):**
+  - Spent since the last estimate: ref 21:35-21:44 (peak, ~0.15-0.2 SU) and main-s0 running 7.9 h
+    off-peak (3.95 SU).
+  - If neither stuck nor finished pods bill: 9.4 - 4.1 = **~5.3 SU** left.
+  - If both bill: 6.3 - 4.1 - 3.7 < 0, i.e. **already out**. A submission then shows OnDemandLeaseDenied,
+    and submit_at stops.
+  - Tonight's chain needs ~3.5 SU (ablate <= 0.67 + lite ~2.8; job headers).
+- **Rules (Rohan):**
+  - **The laptop must not sleep while a chain runs** (until the last job has ended and been deleted).
+    Plugged in, sleep "Never" on AC, lid close "Do nothing" (or lid open). The chain is a laptop
+    process: if the laptop sleeps, polling stops and the SSH connection dies.
+  - **Delete finished pods immediately.** A Completed/Error pod holds the namespace's only GPU and may
+    bill until it is deleted. submit_at.sh deletes the pods it submitted as soon as it sees them end. If
+    the chain stopped (or a job was submitted by hand), whoever sees "finished" first deletes the pod:
+    `ssh dsmlp kubectl delete pod cvl-<job>`.
+- **Measured job timings** (runs/main-s0/env.txt, A5000) replaced the su_plan estimates in the ablate and
+  lite headers. Eval of the 7 cells takes 112 min at p0.15 and 81 min at p0. Flow/mix plan calls take
+  6.6/6.1 s vs det 1.04 s.
+  - ablate-p015's est_hours went 1.0 -> 1.75. Its 85-min runtime limit was below the measured ~80 min,
+    and a limit stop would end the chain before lite.
+
 ## 2026-12-01: H3 reading conventions; main-grid analysis tools; proposed verdict rules
 
 - **H3 coverage reference = 0.753, not 0.80** (S = 32, interval [q_0.1, q_0.9] by numpy linear

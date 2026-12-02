@@ -1,0 +1,13 @@
+DiD of success vs det (head score), A - B at p minus A - B at p=0; 95% pair-bootstrap CI
+  p0.05  mix  mean       DiD -0.01 [-0.13, +0.11]
+  p0.05  mix  mean+std   DiD -0.10 [-0.23, +0.02]
+  p0.05  mix  cvar0.25   DiD -0.07 [-0.19, +0.05]
+  p0.05  flow mean       DiD -0.10 [-0.20, +0.00]
+  p0.05  flow mean+std   DiD -0.07 [-0.17, +0.03]
+  p0.05  flow cvar0.25   DiD +0.02 [-0.09, +0.13]
+  p0.15  mix  mean       DiD +0.06 [-0.05, +0.17]
+  p0.15  mix  mean+std   DiD +0.12 [-0.01, +0.25]
+  p0.15  mix  cvar0.25   DiD +0.06 [-0.06, +0.18]
+  p0.15  flow mean       DiD +0.00 [-0.11, +0.12]
+  p0.15  flow mean+std   DiD -0.03 [-0.16, +0.10]
+  p0.15  flow cvar0.25   DiD -0.04 [-0.17, +0.10]
