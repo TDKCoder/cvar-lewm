@@ -152,7 +152,27 @@ Spearman +0.18 [+0.05, +0.32]. flow40 − flow20: ES +0.20 [−0.13, +0.54], Spe
 **Verdict:** partly supported at p = 0.15. Both stochastic heads rank items by true spread (Spearman
 0.81 and 0.62, CIs well above 0) but are under-dispersed (spread ratio 0.47-0.61; coverage 0.36-0.46 vs
 0.75). mix is better calibrated than flow on all three metrics (paired). Training flow to 40 epochs
-did not help. Pending: the p = 0 and 0.05 heads (main-s0, scored as they appear).
+did not help.
+
+**Update 2026-12-01 16:40: the p = 0 and 0.05 heads (main-s0) scored by the overnight loop; the
+independent check covers all 10 heads (H3_CHECK PASS).** S = 32 (det S = 1):
+
+| p | head (chosen epoch) | ES [CI] (floor) | coverage [CI] (perfect 0.753) | Spearman [CI] | spread ratio |
+|---|---|---|---|---|---|
+| 0.05 | det (4/7) | 7.13 [6.28, 8.00] (3.42) | 0 | n/a | 0 |
+| 0.05 | mix (8/11) | 5.54 [4.83, 6.32] | 0.493 [0.422, 0.565] | 0.805 [0.697, 0.874] | 0.692 |
+| 0.05 | flow (40/40) | 6.11 [5.35, 6.89] | 0.314 [0.251, 0.380] | 0.466 [0.238, 0.646] | 0.401 |
+| 0 | det (20/23) | 5.54 [4.43, 6.74] (0.09) | 0 | n/a | 0 |
+| 0 | mix (8/11) | 4.63 [3.67, 5.71] | 0.420 [0.304, 0.545] | 0.385 [0.117, 0.612] | 10.50 |
+| 0 | flow (40/40) | 4.75 [3.78, 5.81] | 0.397 [0.282, 0.519] | 0.267 [−0.002, 0.510] | 7.61 |
+
+At p0.05, paired over items, mix − flow: ES −0.57 [−0.90, −0.26], coverage +0.18 [+0.08, +0.27],
+Spearman +0.34 [+0.15, +0.55]. At p0 the true within-item spread is ~1.4 (friction/mass only), and
+both heads over-predict it 8-10x.
+
+**Verdict (all p):** partly supported. Where there is real noise, the spread ranks items correctly
+(mix 0.81 at both p > 0) but is too narrow (ratio 0.40-0.69). The heads are over-dispersed at p0. mix is
+better calibrated than flow wherever there is noise.
 
 ## 2026-11-30: Reference row, pretrained LeWM on the main-grid protocol (seeds 0 and 1, complete)
 

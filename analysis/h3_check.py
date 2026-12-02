@@ -97,6 +97,7 @@ def main(argv=None) -> int:
     rows = []
     perfect = {}
     frames = {}
+    pof = {}
     for f in sorted(Path(a.check).glob("*__same.json")):
         same = json.loads(f.read_text())
         alt = json.loads(Path(str(f).replace("__same.json", "__alt.json")).read_text())
@@ -108,6 +109,7 @@ def main(argv=None) -> int:
         sj, sc = json.loads(js.read_text()), pd.read_csv(cs)
         m, m_alt = per_item(same), per_item(alt)
         frames[(run, S)] = m
+        pof[(run, S)] = float(same["p"])
         tag = f"{run} S={S}"
         print(f"\n== {tag} ({same['head']}, p={same['p']}, chosen epoch {same['chosen_epoch']}/{same['epochs_run']})")
         # A. per item
@@ -151,7 +153,7 @@ def main(argv=None) -> int:
     # E. paired comparisons over the same items (bootstrap over items, one draw for both models)
     def short(run):
         return run.replace("train-p0.15-s0-es__", "").replace("train__", "main-s0:").replace("-p0.15-s0", "")
-    det1 = [k for k in frames if "det" in k[0]]
+    det1 = [k for k in frames if "det" in k[0] and pof[k] == 0.15]
     comps = []
     for S in (32, 8):
         ks = {short(r): (r, s_) for (r, s_) in frames if s_ == S}
@@ -161,6 +163,16 @@ def main(argv=None) -> int:
         for a_ in ("mix", "flow", "main-s0:flow"):
             if a_ in ks and det1:
                 comps.append((ks[a_], det1[0]))
+    # p = 0 and 0.05: the grid's own heads (main-s0): mix - flow, and each - det at the same p
+    for p_ in (0.0, 0.05):
+        for S in (32, 8):
+            ks = {short(r).split("-p")[0]: (r, s_) for (r, s_) in frames if s_ == S and pof[(r, s_)] == p_}
+            dk = [(r, s_) for (r, s_) in frames if pof[(r, s_)] == p_ and "det" in r]
+            if "main-s0:mix" in ks and "main-s0:flow" in ks:
+                comps.append((ks["main-s0:mix"], ks["main-s0:flow"]))
+            for h in ("main-s0:mix", "main-s0:flow"):
+                if h in ks and dk:
+                    comps.append((ks[h], dk[0]))
     prow = []
     print("\nE. paired over the 62 items (A - B; 95% bootstrap CI over items)")
     for ka, kb in comps:

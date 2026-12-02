@@ -64,6 +64,84 @@
   C other sampling seeds: ES 7.1674, coverage 0.3911, Spearman 0.6897
   D ES (U-stat) 6.7034 vs V 7.1464; floor V 5.2371, U 4.9157; perfect-model coverage at S=8: 0.6220 (truth 16-vs-16: 0.7177, perfect at 16: 0.7066)
 
+== train__det-p0-s0 S=1 (det, p=0.0, chosen epoch 20/23)
+  A per-item es       max |mine - score.py| = 1.91e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_true  max |mine - score.py| = 6.68e-07  ok
+  A per-item ts       max |mine - score.py| = 3.93e-07  ok
+  B es           mine   5.5360   score.py   5.5360  ok   CI mine [4.430, 6.740] score.py [4.447, 6.740] ok
+  B coverage     mine   0.0000   score.py   0.0000  ok   CI mine [0.000, 0.000] score.py [0.000, 0.000] ok
+  B spearman     mine      nan   score.py      nan  ok   CI mine [nan, nan] score.py [nan, nan] ok
+  B spread_ratio mine   0.0000   score.py   0.0000  ok
+  C other sampling seeds: ES 5.5360, coverage 0.0000, Spearman nan
+  D ES (U-stat) 5.5360 vs V 5.5360; floor V 0.0865, U 0.0828; perfect-model coverage at S=1: 0.0000 (truth 16-vs-16: 0.8871, perfect at 16: 0.7066)
+
+== train__det-p0.05-s0 S=1 (det, p=0.05, chosen epoch 4/7)
+  A per-item es       max |mine - score.py| = 8.17e-07  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_true  max |mine - score.py| = 5.16e-06  ok
+  A per-item ts       max |mine - score.py| = 1.22e-06  ok
+  B es           mine   7.1310   score.py   7.1310  ok   CI mine [6.279, 8.004] score.py [6.309, 7.997] ok
+  B coverage     mine   0.0000   score.py   0.0000  ok   CI mine [0.000, 0.000] score.py [0.000, 0.000] ok
+  B spearman     mine      nan   score.py      nan  ok   CI mine [nan, nan] score.py [nan, nan] ok
+  B spread_ratio mine   0.0000   score.py   0.0000  ok
+  C other sampling seeds: ES 7.1310, coverage 0.0000, Spearman nan
+  D ES (U-stat) 7.1310 vs V 7.1310; floor V 3.4177, U 3.2158; perfect-model coverage at S=1: 0.0000 (truth 16-vs-16: 0.7188, perfect at 16: 0.7066)
+
+== train__flow-p0-s0 S=32 (flow, p=0.0, chosen epoch 40/40)
+  A per-item es       max |mine - score.py| = 1.24e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 4.55e-06  ok
+  A per-item sd_true  max |mine - score.py| = 6.68e-07  ok
+  A per-item ts       max |mine - score.py| = 3.93e-07  ok
+  B es           mine   4.7507   score.py   4.7507  ok   CI mine [3.777, 5.814] score.py [3.791, 5.845] ok
+  B coverage     mine   0.3967   score.py   0.3967  ok   CI mine [0.282, 0.519] score.py [0.276, 0.514] ok
+  B spearman     mine   0.2673   score.py   0.2673  ok   CI mine [-0.002, 0.510] score.py [0.007, 0.513] ok
+  B spread_ratio mine   7.6100   score.py   7.6100  ok
+  C other sampling seeds: ES 4.7692, coverage 0.3503, Spearman 0.2992
+  D ES (U-stat) 4.7046 vs V 4.7507; floor V 0.0865, U 0.0828; perfect-model coverage at S=32: 0.7531 (truth 16-vs-16: 0.8871, perfect at 16: 0.7066)
+
+== train__flow-p0-s0 S=8 (flow, p=0.0, chosen epoch 40/40)
+  A per-item es       max |mine - score.py| = 2.51e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 5.37e-06  ok
+  A per-item sd_true  max |mine - score.py| = 6.68e-07  ok
+  A per-item ts       max |mine - score.py| = 3.93e-07  ok
+  B es           mine   4.9052   score.py   4.9052  ok   CI mine [3.935, 5.968] score.py [3.949, 5.975] ok
+  B coverage     mine   0.3483   score.py   0.3483  ok   CI mine [0.236, 0.467] score.py [0.234, 0.461] ok
+  B spearman     mine   0.2360   score.py   0.2360  ok   CI mine [-0.038, 0.488] score.py [-0.035, 0.497] ok
+  B spread_ratio mine   7.3461   score.py   7.3461  ok
+  C other sampling seeds: ES 4.9569, coverage 0.2717, Spearman 0.3233
+  D ES (U-stat) 4.7185 vs V 4.9052; floor V 0.0865, U 0.0828; perfect-model coverage at S=8: 0.6220 (truth 16-vs-16: 0.8871, perfect at 16: 0.7066)
+
+== train__flow-p0.05-s0 S=32 (flow, p=0.05, chosen epoch 40/40)
+  A per-item es       max |mine - score.py| = 1.32e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 6.35e-06  ok
+  A per-item sd_true  max |mine - score.py| = 5.16e-06  ok
+  A per-item ts       max |mine - score.py| = 1.22e-06  ok
+  B es           mine   6.1055   score.py   6.1055  ok   CI mine [5.345, 6.894] score.py [5.380, 6.874] ok
+  B coverage     mine   0.3140   score.py   0.3140  ok   CI mine [0.251, 0.380] score.py [0.251, 0.379] ok
+  B spearman     mine   0.4655   score.py   0.4655  ok   CI mine [0.238, 0.646] score.py [0.239, 0.647] ok
+  B spread_ratio mine   0.4006   score.py   0.4006  ok
+  C other sampling seeds: ES 6.1452, coverage 0.2863, Spearman 0.4999
+  D ES (U-stat) 6.0359 vs V 6.1055; floor V 3.4177, U 3.2158; perfect-model coverage at S=32: 0.7531 (truth 16-vs-16: 0.7188, perfect at 16: 0.7066)
+
+== train__flow-p0.05-s0 S=8 (flow, p=0.05, chosen epoch 40/40)
+  A per-item es       max |mine - score.py| = 1.87e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 1.34e-05  ok
+  A per-item sd_true  max |mine - score.py| = 5.16e-06  ok
+  A per-item ts       max |mine - score.py| = 1.22e-06  ok
+  B es           mine   6.3643   score.py   6.3643  ok   CI mine [5.577, 7.164] score.py [5.614, 7.149] ok
+  B coverage     mine   0.2520   score.py   0.2520  ok   CI mine [0.199, 0.308] score.py [0.198, 0.306] ok
+  B spearman     mine   0.4234   score.py   0.4234  ok   CI mine [0.204, 0.601] score.py [0.200, 0.606] ok
+  B spread_ratio mine   0.3664   score.py   0.3664  ok
+  C other sampling seeds: ES 6.4037, coverage 0.2480, Spearman 0.4151
+  D ES (U-stat) 6.0870 vs V 6.3643; floor V 3.4177, U 3.2158; perfect-model coverage at S=8: 0.6220 (truth 16-vs-16: 0.7188, perfect at 16: 0.7066)
+
 == train__flow-p0.15-s0 S=32 (flow, p=0.15, chosen epoch 40/40)
   A per-item es       max |mine - score.py| = 1.93e-06  ok
   A per-item cover    max |mine - score.py| = 0.00e+00  ok
@@ -90,6 +168,58 @@
   C other sampling seeds: ES 8.3196, coverage 0.2576, Spearman 0.4801
   D ES (U-stat) 7.7953 vs V 8.1445; floor V 5.2371, U 4.9157; perfect-model coverage at S=8: 0.6220 (truth 16-vs-16: 0.7177, perfect at 16: 0.7066)
 
+== train__mix-p0-s0 S=32 (mix, p=0.0, chosen epoch 8/11)
+  A per-item es       max |mine - score.py| = 1.62e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 6.50e-06  ok
+  A per-item sd_true  max |mine - score.py| = 6.68e-07  ok
+  A per-item ts       max |mine - score.py| = 3.93e-07  ok
+  B es           mine   4.6302   score.py   4.6302  ok   CI mine [3.672, 5.708] score.py [3.709, 5.718] ok
+  B coverage     mine   0.4199   score.py   0.4199  ok   CI mine [0.304, 0.545] score.py [0.296, 0.545] ok
+  B spearman     mine   0.3855   score.py   0.3855  ok   CI mine [0.117, 0.612] score.py [0.115, 0.608] ok
+  B spread_ratio mine  10.4961   score.py  10.4961  ok
+  C other sampling seeds: ES 4.6177, coverage 0.4657, Spearman 0.4258
+  D ES (U-stat) 4.5805 vs V 4.6302; floor V 0.0865, U 0.0828; perfect-model coverage at S=32: 0.7531 (truth 16-vs-16: 0.8871, perfect at 16: 0.7066)
+
+== train__mix-p0-s0 S=8 (mix, p=0.0, chosen epoch 8/11)
+  A per-item es       max |mine - score.py| = 1.65e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 9.01e-06  ok
+  A per-item sd_true  max |mine - score.py| = 6.68e-07  ok
+  A per-item ts       max |mine - score.py| = 3.93e-07  ok
+  B es           mine   4.8117   score.py   4.8117  ok   CI mine [3.831, 5.919] score.py [3.843, 5.908] ok
+  B coverage     mine   0.3221   score.py   0.3221  ok   CI mine [0.210, 0.435] score.py [0.211, 0.435] ok
+  B spearman     mine   0.3092   score.py   0.3092  ok   CI mine [0.040, 0.547] score.py [0.036, 0.546] ok
+  B spread_ratio mine   8.5485   score.py   8.5485  ok
+  C other sampling seeds: ES 4.7594, coverage 0.4153, Spearman 0.4411
+  D ES (U-stat) 4.6225 vs V 4.8117; floor V 0.0865, U 0.0828; perfect-model coverage at S=8: 0.6220 (truth 16-vs-16: 0.8871, perfect at 16: 0.7066)
+
+== train__mix-p0.05-s0 S=32 (mix, p=0.05, chosen epoch 8/11)
+  A per-item es       max |mine - score.py| = 1.52e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 5.36e-06  ok
+  A per-item sd_true  max |mine - score.py| = 5.16e-06  ok
+  A per-item ts       max |mine - score.py| = 1.22e-06  ok
+  B es           mine   5.5372   score.py   5.5372  ok   CI mine [4.827, 6.316] score.py [4.830, 6.305] ok
+  B coverage     mine   0.4934   score.py   0.4934  ok   CI mine [0.422, 0.565] score.py [0.423, 0.561] ok
+  B spearman     mine   0.8053   score.py   0.8053  ok   CI mine [0.697, 0.874] score.py [0.697, 0.876] ok
+  B spread_ratio mine   0.6920   score.py   0.6920  ok
+  C other sampling seeds: ES 5.6078, coverage 0.4894, Spearman 0.8073
+  D ES (U-stat) 5.4491 vs V 5.5372; floor V 3.4177, U 3.2158; perfect-model coverage at S=32: 0.7531 (truth 16-vs-16: 0.7188, perfect at 16: 0.7066)
+
+== train__mix-p0.05-s0 S=8 (mix, p=0.05, chosen epoch 8/11)
+  A per-item es       max |mine - score.py| = 1.23e-06  ok
+  A per-item cover    max |mine - score.py| = 0.00e+00  ok
+  A per-item sd_pred  max |mine - score.py| = 9.80e-06  ok
+  A per-item sd_true  max |mine - score.py| = 5.16e-06  ok
+  A per-item ts       max |mine - score.py| = 1.22e-06  ok
+  B es           mine   5.7769   score.py   5.7769  ok   CI mine [5.033, 6.577] score.py [5.043, 6.550] ok
+  B coverage     mine   0.4269   score.py   0.4269  ok   CI mine [0.360, 0.494] score.py [0.361, 0.493] ok
+  B spearman     mine   0.7221   score.py   0.7221  ok   CI mine [0.576, 0.822] score.py [0.573, 0.818] ok
+  B spread_ratio mine   0.6595   score.py   0.6595  ok
+  C other sampling seeds: ES 5.8232, coverage 0.4138, Spearman 0.6777
+  D ES (U-stat) 5.4122 vs V 5.7769; floor V 3.4177, U 3.2158; perfect-model coverage at S=8: 0.6220 (truth 16-vs-16: 0.7188, perfect at 16: 0.7066)
+
 E. paired over the 62 items (A - B; 95% bootstrap CI over items)
              mix S32 - flow S32     ES -0.879 [-1.269, -0.501]  coverage +0.100 [+0.027, +0.168]  Spearman +0.183 [+0.054, +0.321]
     main-s0:flow S32 - flow S32     ES +0.204 [-0.132, +0.542]  coverage -0.007 [-0.060, +0.047]  Spearman -0.074 [-0.218, +0.082]
@@ -101,5 +231,17 @@ E. paired over the 62 items (A - B; 95% bootstrap CI over items)
               mix S8 - det S1       ES -2.249 [-2.558, -1.940]  coverage +0.385 [+0.332, +0.436]  Spearman +nan [+nan, +nan]
              flow S8 - det S1       ES -1.304 [-1.797, -0.822]  coverage +0.294 [+0.243, +0.346]  Spearman +nan [+nan, +nan]
      main-s0:flow S8 - det S1       ES -1.251 [-1.781, -0.762]  coverage +0.296 [+0.249, +0.346]  Spearman +nan [+nan, +nan]
+  main-s0:mix-p0-s0 S32 - main-s0:flow-p0-s0 S32 ES -0.120 [-0.503, +0.269]  coverage +0.023 [-0.110, +0.157]  Spearman +0.118 [-0.072, +0.306]
+  main-s0:mix-p0-s0 S32 - main-s0:det-p0-s0 S1 ES -0.906 [-1.262, -0.558]  coverage +0.420 [+0.305, +0.545]  Spearman +nan [+nan, +nan]
+  main-s0:flow-p0-s0 S32 - main-s0:det-p0-s0 S1 ES -0.785 [-1.167, -0.434]  coverage +0.397 [+0.277, +0.520]  Spearman +nan [+nan, +nan]
+  main-s0:mix-p0-s0 S8 - main-s0:flow-p0-s0 S8 ES -0.094 [-0.488, +0.323]  coverage -0.026 [-0.165, +0.114]  Spearman +0.073 [-0.159, +0.314]
+  main-s0:mix-p0-s0 S8 - main-s0:det-p0-s0 S1 ES -0.724 [-1.086, -0.369]  coverage +0.322 [+0.210, +0.438]  Spearman +nan [+nan, +nan]
+  main-s0:flow-p0-s0 S8 - main-s0:det-p0-s0 S1 ES -0.631 [-1.019, -0.277]  coverage +0.348 [+0.235, +0.470]  Spearman +nan [+nan, +nan]
+  main-s0:mix-p0.05-s0 S32 - main-s0:flow-p0.05-s0 S32 ES -0.568 [-0.903, -0.259]  coverage +0.179 [+0.084, +0.272]  Spearman +0.340 [+0.147, +0.550]
+  main-s0:mix-p0.05-s0 S32 - main-s0:det-p0.05-s0 S1 ES -1.594 [-1.950, -1.253]  coverage +0.493 [+0.421, +0.565]  Spearman +nan [+nan, +nan]
+  main-s0:flow-p0.05-s0 S32 - main-s0:det-p0.05-s0 S1 ES -1.026 [-1.438, -0.641]  coverage +0.314 [+0.251, +0.382]  Spearman +nan [+nan, +nan]
+  main-s0:mix-p0.05-s0 S8 - main-s0:flow-p0.05-s0 S8 ES -0.587 [-0.919, -0.263]  coverage +0.175 [+0.093, +0.258]  Spearman +0.299 [+0.099, +0.512]
+  main-s0:mix-p0.05-s0 S8 - main-s0:det-p0.05-s0 S1 ES -1.354 [-1.713, -1.009]  coverage +0.427 [+0.360, +0.496]  Spearman +nan [+nan, +nan]
+  main-s0:flow-p0.05-s0 S8 - main-s0:det-p0.05-s0 S1 ES -0.767 [-1.174, -0.385]  coverage +0.252 [+0.197, +0.309]  Spearman +nan [+nan, +nan]
 
 H3_CHECK: PASS

@@ -88,7 +88,8 @@ predicted cost interval by the true costs, Spearman(predicted cost std, true cos
 Source: `results/h3/` (copied from `runs/h3-score`, independently re-checked by `analysis/h3_check.py`).
 
 Numbers: score.py's outputs (`results/h3/score/`), every one reproduced per item and in summary by the
-independent check (`results/h3/check/`, H3_CHECK PASS 2026-12-01). p = 0.15 heads only so far.
+independent check (`results/h3/check/`, H3_CHECK PASS 2026-12-01, all 10 heads). Grid heads: p = 0.15 det/mix from
+`train-p0.15-s0-es`, the rest from main-s0.
 
 | head (weights) | p | S | ES [CI] | 80% coverage [CI] | Spearman [CI] | spread ratio |
 |---|---|---|---|---|---|---|
@@ -97,12 +98,23 @@ independent check (`results/h3/check/`, H3_CHECK PASS 2026-12-01). p = 0.15 head
 | flow (epoch 20/20) | 0.15 | 32 | 7.73 [6.93, 8.59] | 0.36 [0.31, 0.40] | 0.62 [0.45, 0.76] | 0.47 |
 | flow (epoch 40/40, main-s0) | 0.15 | 32 | 7.94 [7.09, 8.87] | 0.35 [0.30, 0.40] | 0.55 [0.37, 0.70] | 0.43 |
 | reference: perfect model | | 32 | floor 5.24 (truth-split) | **0.75** (not 0.80, see below) | | 1 |
-| p = 0, 0.05 heads | | | TBD (main-s0 weights; scored on the worker as they appear) | | | |
+| det (main-s0, epoch 4/7) | 0.05 | 1 | 7.13 [6.28, 8.00] | 0 | n/a | 0 |
+| mix (main-s0, epoch 8/11) | 0.05 | 32 | **5.54** [4.83, 6.32] | **0.49** [0.42, 0.57] | **0.81** [0.70, 0.87] | 0.69 |
+| flow (main-s0, epoch 40/40) | 0.05 | 32 | 6.11 [5.35, 6.89] | 0.31 [0.25, 0.38] | 0.47 [0.24, 0.65] | 0.40 |
+| perfect model, p = 0.05 | | 32 | floor 3.42 | 0.75 | | 1 |
+| det (main-s0, epoch 20/23) | 0 | 1 | 5.54 [4.43, 6.74] | 0 | n/a | 0 |
+| mix (main-s0, epoch 8/11) | 0 | 32 | 4.63 [3.67, 5.71] | 0.42 [0.30, 0.55] | 0.39 [0.12, 0.61] | 10.5 |
+| flow (main-s0, epoch 40/40) | 0 | 32 | 4.75 [3.78, 5.81] | 0.40 [0.28, 0.52] | 0.27 [−0.00, 0.51] | 7.6 |
+| perfect model, p = 0 | | 32 | floor 0.09 | 0.75 | | 1 |
 
 Paired over the 62 items (A − B, 95% bootstrap CI over items), S = 32:
 - mix − flow (20 ep): ES −0.88 [−1.27, −0.50], coverage +0.10 [+0.03, +0.17], Spearman +0.18 [+0.05, +0.32].
 - flow 40 ep − flow 20 ep: ES +0.20 [−0.13, +0.54], Spearman −0.07 [−0.22, +0.08] (more epochs: no gain).
 - every stochastic head − det: ES −1.5 to −2.5, all CIs below 0.
+- p = 0.05, main-s0 heads: mix − flow: ES −0.57 [−0.90, −0.26], coverage +0.18 [+0.08, +0.27],
+  Spearman +0.34 [+0.15, +0.55]. p = 0: mix − flow ES −0.12 [−0.50, +0.27] (no difference).
+- p = 0: the true spread is tiny (within-item cost std 1.4: friction/mass resampling only), yet the heads
+  predict 7.6x (flow) and 10.5x (mix) more spread; their ES there is mostly the same bias as det's.
 
 How to read the H3 numbers (from the independent check):
 - **Coverage target at finite S.** With S = 32 predicted costs and the interval [q_0.1, q_0.9] (linear
@@ -114,10 +126,10 @@ How to read the H3 numbers (from the independent check):
 - **Sampling noise is not in the CIs.** The CIs resample items with the predicted samples fixed. Redrawing
   the model's noise moves Spearman by up to 0.06 (mix 0.81 -> 0.75; flow 0.62 -> 0.64), coverage by ~0.01.
 
-Verdict (p = 0.15, one line): partly supported. Predicted spread ranks the items by true spread
-(Spearman 0.81 mix, 0.62 flow, CIs well above 0), but both heads are under-dispersed (spread ratio
-0.47-0.61; coverage 0.36-0.46 vs 0.75 for a perfect model). mix is better calibrated than flow on all
-three metrics (paired).
+Verdict (one line): **partly supported.** Where there is real noise (p = 0.05, 0.15) predicted spread
+ranks items by true spread (mix Spearman 0.81 at both p, flow 0.47-0.62, CIs above 0), but both heads
+are under-dispersed (spread ratio 0.40-0.69; coverage 0.31-0.49 vs 0.75 for a perfect model) and
+over-dispersed at p = 0. mix is better calibrated than flow at p = 0.05 and 0.15 (paired, all three metrics).
 
 ## Caveats to state on the slide
 
