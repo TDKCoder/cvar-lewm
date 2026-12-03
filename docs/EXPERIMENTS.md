@@ -37,6 +37,8 @@ Full tables: `results/h3/kappa/`. Rohan can reject this before submitting.
 
 **Amendment 1 accepted by Rohan at ~16:20 (Rohan's time), before submitting job A:** finer kappa grid, picks mix 1.15 and flow 1.3. Job A is
 submitted at peak the same evening; job B goes at 01:05 in a separate chain after A finishes.
+(Timing on record: job A was submitted at 16:23; Claude committed this note at 17:28, while A was running and before any of its
+results were pulled. The ~16:20 time is Rohan's statement.)
 
 **Result of the sweep (2026-12-02 ~16:00, CPU; `results/h3/kappa/kappa_sweep.md`).** At kappa = 1 every predicted cost equals the stored H3
 run. A separate recomputation of spread ratio and coverage agrees. Picks by the rule on both grids: **mix 1.15, flow 1.3**.
