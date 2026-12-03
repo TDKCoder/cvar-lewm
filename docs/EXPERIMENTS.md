@@ -35,6 +35,9 @@ steps. Change: a second, finer grid {1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4,
 is applied to both grids together. It uses the H3 items only (pairs 0-97, not the test pairs 100-199); no planning result was looked at.
 Full tables: `results/h3/kappa/`. Rohan can reject this before submitting.
 
+**Amendment 1 accepted by Rohan at ~16:20 (Rohan's time), before submitting job A:** finer kappa grid, picks mix 1.15 and flow 1.3. Job A is
+submitted at peak the same evening; job B goes at 01:05 in a separate chain after A finishes.
+
 **Result of the sweep (2026-12-02 ~16:00, CPU; `results/h3/kappa/kappa_sweep.md`).** At kappa = 1 every predicted cost equals the stored H3
 run. A separate recomputation of spread ratio and coverage agrees. Picks by the rule on both grids: **mix 1.15, flow 1.3**.
 
