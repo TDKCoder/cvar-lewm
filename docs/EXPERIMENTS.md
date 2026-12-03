@@ -35,8 +35,24 @@ steps. Change: a second, finer grid {1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4,
 is applied to both grids together. It uses the H3 items only (pairs 0-97, not the test pairs 100-199); no planning result was looked at.
 Full tables: `results/h3/kappa/`. Rohan can reject this before submitting.
 
+**Result of the sweep (2026-12-02 ~16:00, CPU; `results/h3/kappa/kappa_sweep.md`).** At kappa = 1 every predicted cost equals the stored H3
+run. A separate recomputation of spread ratio and coverage agrees. Picks by the rule on both grids: **mix 1.15, flow 1.3**.
+
+| head | kappa | spread ratio [CI] | coverage (0.753 = perfect) | energy score |
+|---|---|---|---|---|
+| mix | 1 | 0.61 [0.55, 0.68] | 0.457 | 6.85 |
+| mix | **1.15** | 1.01 [0.93, 1.10] | 0.635 | 6.46 |
+| flow | 1 | 0.43 [0.36, 0.51] | 0.351 | 7.94 |
+| flow | **1.3** | 1.06 [0.94, 1.20] | 0.576 | 6.93 |
+
+The spread size is right on average, but coverage is still under 0.753, so the predictions are better, not perfect. The H3 items are
+pairs 0-97 (kick-check pairs), not the test pairs 100-199; one number per head was fitted on them. The same 62 items chose kappa and
+measured it, so "ratio 1.01 / 1.06" is slightly optimistic.
+
 **Job B, p015-more-pairs (lower priority, for the final report, not the talk).** Eval only, p0.15, seed-0 and seed-1 weights, on
-fresh pairs (not used in training, validation, H3 or kick calibration). Cells: det mean; mix {mean, mean+std, CVaR_0.25}; flow
+fresh pairs (not used in training, validation, H3 or kick calibration): **pairs 300-399**. Why clean: no run log uses a pair above 199;
+their 98 expert episodes share none with pairs 0-199 or with upstream's 50 eval pairs (spread study); all are excluded from training and
+validation data. Pairs 200-299 were rejected, because one shares an expert episode with a pair below 200. Cells: det mean; mix {mean, mean+std, CVaR_0.25}; flow
 {mean, mean+std, CVaR_0.25}.
 - **Read-out:** the final p0.15 numbers pool all pairs and both seeds and are reported whatever they show. The pairs-100-199 numbers
   and the pre-registered seeds 0+1 number stay as reported.

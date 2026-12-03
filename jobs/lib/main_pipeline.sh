@@ -12,6 +12,10 @@
 #   EVAL_HEADS   heads to evaluate per p, in order (default "det flow mix")
 #   CELLS_STOCH  cells of mix and flow (default "mean,mean+std,cvar:0.25"); det always runs "mean"
 #   CELLS_<head> per-head override, e.g. CELLS_flow="mean@n1,cvar:0.25@n1"
+#   EVAL_ARGS    extra closed_loop arguments, e.g. "--pair-offset 300 --pairs 100" (default none: pairs 100-199)
+#   SEEDS        optional "0 1": evaluate these training seeds in one job, same run dir. The job script then defines
+#                seed_config() { case $1 in 0) CKPT_RUN=... SKIP_TRAIN=... REUSE_RUN=... ;; ... }, called per seed.
+#                Needs TRAIN=0. Unset (the old jobs): one seed, SEED, exactly as before.
 #
 # Phases (each its own process): for each p in PS: train flow,det,mix at p (one process: data loaded
 # once; finished runs are skipped), then eval det, flow, mix at p, all cells of a head in one process
@@ -121,6 +125,17 @@ run_phase() {
   [ "$rc" = 0 ] || failed+=("$name:$rc")
 }
 
+use_seed() {  # use_seed <s>: switch SEED and the weight dirs (SEEDS jobs only; smoke names as at the top of this file)
+  SEED="$1"; SKIP_TRAIN=""; REUSE_RUN=""; CKPT_RUN=""
+  seed_config "$1"
+  if [ "$SMOKE" = 1 ]; then
+    [ -n "$REUSE_RUN" ] && REUSE_RUN="smoke-job-main-reuse"
+    [ -n "$CKPT_RUN" ] && CKPT_RUN="smoke-job-$CKPT_RUN"
+  fi
+  CKPT_ROOT="$TRAIN_ROOT"; [ -z "$CKPT_RUN" ] || CKPT_ROOT="$RUNS_DIR/$CKPT_RUN/train"
+  REUSE_DIR=""; [ -z "$REUSE_RUN" ] || REUSE_DIR="$RUNS_DIR/$REUSE_RUN"
+}
+
 ckpt_of() {  # ckpt_of <head> <p> -> path of the final weights to evaluate ("" if none)
   local run="$1-p$2-s$SEED"
   if [[ " $SKIP_TRAIN " == *" $1-p$2 "* ]]; then
@@ -149,18 +164,26 @@ eval_p() {  # eval_p <p> <head>
   [ -n "$cells" ] || { [ "$head" = det ] && cells=mean || cells="$CELLS_STOCH"; }
   if [ ! -f "$ck" ]; then
     echo "=== $(date -Is) SKIP eval-p$p-$head: no weights at $ck" | tee -a "$RUN_DIR/log.txt" "$RUN_DIR/env.txt"
-    failed+=("eval-p$p-$head:no-weights")
+    failed+=("eval-p$p-$head${SEEDS:+-s$SEED}:no-weights")
     return 0
   fi
-  run_phase "eval-p$p-$head" python -u -m cvar.eval.closed_loop --phase grid --run-dir "$RUN_DIR" \
+  run_phase "eval-p$p-$head${SEEDS:+-s$SEED}" python -u -m cvar.eval.closed_loop --phase grid --run-dir "$RUN_DIR" \
     --head "$head" --ckpt "$ck" --conditions "$(cond_of "$p")" --seeds "$SEED" --cells "$cells" \
-    --device "$DEVICE" ${FLAGS[@]+"${FLAGS[@]}"}
+    ${EVAL_ARGS:-} --device "$DEVICE" ${FLAGS[@]+"${FLAGS[@]}"}
 }
 
-for p in $PS; do
-  [ "$TRAIN" = 1 ] && train_p "$p"
-  for h in $EVAL_HEADS; do eval_p "$p" "$h"; done
-done
+if [ -n "${SEEDS:-}" ]; then
+  [ "$TRAIN" = 0 ] || { echo "SEEDS needs TRAIN=0"; exit 1; }
+  for s in $SEEDS; do
+    use_seed "$s"
+    for p in $PS; do for h in $EVAL_HEADS; do eval_p "$p" "$h"; done; done
+  done
+else
+  for p in $PS; do
+    [ "$TRAIN" = 1 ] && train_p "$p"
+    for h in $EVAL_HEADS; do eval_p "$p" "$h"; done
+  done
+fi
 
 grep -h "CHOSEN" "$RUN_DIR/log.txt" 2>/dev/null | tee -a "$RUN_DIR/env.txt" || true
 echo "=== $(date -Is) episodes logged: $(wc -l < "$RUN_DIR/grid/episodes.jsonl" 2>/dev/null || echo 0)" | tee -a "$RUN_DIR/env.txt"
