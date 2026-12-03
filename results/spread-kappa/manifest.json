@@ -1,0 +1,28 @@
+{
+  "created": "2026-12-02T17:43:43-0800",
+  "args": {
+    "patterns": [
+      "runs/spread-kappa/grid"
+    ],
+    "out": "results/spread-kappa",
+    "by_seed": false,
+    "seeds": "0",
+    "diff": [],
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "ci_method": "percentile bootstrap over eval pairs (pair_set, pair); per-cell stream default_rng([seed, crc32(cell key)])",
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/spread-kappa/grid/episodes.jsonl",
+      "episodes": 400,
+      "sha256": "9ae646bb85f14377d2d60bcabaf811a2f3abc88ac90adaff4f9f50ff8827a80a"
+    }
+  ],
+  "episodes_loaded": 400,
+  "total_episodes": 400,
+  "cells": 4,
+  "diffs": 0
+}

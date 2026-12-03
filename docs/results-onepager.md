@@ -83,6 +83,13 @@ because the predicted spread is too narrow?).
 Ablation verdict: no gain we can see from S = 32 (CIs allow up to +0.10). All gaps are below the 0.12 resolution. flow mean@n1 got 35%, not near det's 45% (-0.10 [-0.21, +0.01]).
 Source: `results/ablate-p015/readout_diffs.csv` (EXPERIMENTS 2026-12-02).
 
+## Spread-corrected planning (job A; p0.15, seed 0, 100 pairs)
+
+kappa makes predicted outcomes spread as wide as the real ones (mix 1.15, flow 1.3; fitted and measured on the same 62 H3 items, so a bit
+optimistic). Success: mix CVaR@k 31% vs mean@k 52% (-0.21 [-0.31, -0.11]) and vs CVaR at kappa 1, 44% (-0.13 [-0.22, -0.04]); flow
+CVaR@k 24% vs mean@k 33% (-0.09 [-0.17, +0.00]) and vs CVaR 33% (-0.09 [-0.19, +0.00]). CVaR got worse, not better: the narrow spread was not
+what held CVaR back. Source: `results/spread-kappa/readout.md` (EXPERIMENTS 2026-12-02).
+
 ## H3: predicted spread tracks realized spread
 
 Test: from 62 fixed (state, 25-action plan) items (kick-check pairs 0-99, not grid pairs), 32 true

@@ -187,18 +187,24 @@ Figure (exists): `results/talk-figs/h3_spread_coverage.png` (seeds 0 and 1, perf
   - flow CVaR_0.5 "between 39% and 33%": untestable at n = 100 (that window is below the resolution); it got 33%.
   - Seed 1: mix mean+std - det at p0.15 is +0.00 [-0.10, +0.10]; pooled +0.04 [-0.04, +0.12].
 
+- **Spread-corrected planning (job A, p0.15, seed 0):** scale the predicted spread so it matches the true one (mix kappa 1.15, flow 1.3; fitted and
+  measured on the same 62 H3 items). CVaR@k vs mean@k: mix 31 vs 52 (-0.21 [-0.31, -0.11]), flow 24 vs 33 (-0.09 [-0.17, +0.00]). CVaR@k vs CVaR at
+  kappa 1: mix 31 vs 44 (-0.13 [-0.22, -0.04]), flow 24 vs 33 (-0.09 [-0.19, +0.00]). CVaR got worse, so the narrow spread was not hiding its value.
+  Limit: scaling moves rollouts off the training data, so the drop may not be only about risk aversion.
+
 Source: `docs/EXPERIMENTS.md`, "Predictions for ablate-p015 and seed 1 (written before the results)" and
 "Ablation, p0.15, seed 0 (ablate-p015)".
 Results: `results/ablate-p015/`, `analysis/main_grid.py --ablate`.
-Figures (exist): `results/ablate-p015/figs/ablation_cells.png`, `ablation_forest_success.png`.
+Figures (exist): `results/ablate-p015/figs/ablation_cells.png`, `ablation_forest_success.png`,
+`results/spread-kappa/figs/kappa_cells.png`, `results/spread-kappa/figs/kappa_forest_success.png`, `results/spread-kappa/figs/kappa_forest_worst10.png`.
 
 ## 11. What worked, what didn't, why (our reading)
 
 - **Worked:** the pipeline. Fine-tuning on kicked data gave a strong det head. Mix learned a spread that
   *ranks* risk correctly (Spearman 0.81). Every number was re-derived by independent code.
 - **Didn't:** flow underperforms det at low p, and CVaR does not buy tail safety at S = 8.
-- **Why (hypotheses; the ablation tests the last two):** the predicted spread is roughly half the true
-  spread, so the tail CVaR sees is too mild to change plans. More Euler steps do not fix it (0.27 at n = 1,
+- **Why (hypotheses):** the predicted spread is roughly half the true spread. We thought that made CVaR too mild, but
+  correcting the spread (job A, slide 10) made CVaR worse, not better, so that is not the reason. More Euler steps do not fix it (0.27 at n = 1,
   0.53 at n = 32) and doubling training did not either. What is left is the trained flow head, over a 5-step
   rollout; the trained field is not P2's optimal field (at n = 1 it still passes 27-36% of the true spread
   through from the starting noise). CVaR_0.25 at S = 8
@@ -220,7 +226,7 @@ Figure: none (or a 3-row summary table).
 
 ## 13. Next steps
 
-- Calibrate the spread (temperature on flow noise or mixture weights, fit on H3 truth), then retest CVaR.
+- Retest CVaR with a spread that is trained to be right, not scaled afterwards.
 - Sweep S in {8, 16, 32} and alpha with a calibrated head. Check H = 1 spread (needs new one-step truth).
 - Closed-loop risk metrics (collision/failure under kicks) beyond final cost; TwoRoom.
 
@@ -236,3 +242,4 @@ Figure: none (or a 3-row summary table).
 | 9 | coverage and spread ratio, both seeds (exists) | `results/talk-figs/h3_spread_coverage.png` |
 | 3, 9 | spread ratio vs Euler steps n (exists) | `results/h3/euler/spread_vs_euler.png` |
 | 10 | ablation cells + forest (exist) | `results/ablate-p015/figs/` |
+| 10 | spread-corrected planning, 3 figures (exist) | `results/spread-kappa/figs/` |

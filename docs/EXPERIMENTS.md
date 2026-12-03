@@ -4,6 +4,47 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-02: Spread-corrected planning (spread-kappa, job A), compared with the predictions
+
+**What ran.** 400 episodes at p0.15, seed-0 weights, pairs 100-199, S = 8; 16:23-17:38, `done; failed phases: none`. `VERIFY: PASS`. Every paired
+number was recomputed by separate code: PASS. Plan and read-outs: fac1fc3 + Amendment 1. kappa: mix 1.15, flow 1.3.
+
+**Limits.** (1) kappa was fitted and measured on the same 62 H3 items (pairs 0-97), so "ratio 1.01 / 1.06" is a bit optimistic. Coverage at those
+kappas (0.635, 0.576) is still below 0.753: the spread is corrected, not fully calibrated. (2) Resolution as before: paired CI about +-0.10, so only gaps of
+about 0.12 or more can show. (3) One training seed. (4) Scaling pushes rollouts away from what the models were trained on, so a drop
+may come from that and not from risk aversion; this experiment cannot tell the two apart.
+
+| head | score | success % [CI] | worst-10% cost [CI] |
+|---|---|---|---|
+| det | mean | 45 [35, 54] | 350.0 |
+| mix | mean / mean@k1.15 | 49 [39, 59] / 52 [42, 62] | 391.3 / 367.2 |
+| mix | CVaR / CVaR@k1.15 | 44 [34, 54] / 31 [22, 40] | 363.8 / 371.9 |
+| flow | mean / mean@k1.3 | 39 [30, 49] / 33 [24, 43] | 405.6 / 424.8 |
+| flow | CVaR / CVaR@k1.3 | 33 [24, 42] / 24 [16, 33] | 408.8 / 398.2 |
+
+| A - B | mix: success | mix: worst-10% cost | flow: success | flow: worst-10% cost |
+|---|---|---|---|---|
+| CVaR@k - mean@k | -0.21 [-0.31, -0.11] | +5 [-52, +68] | -0.09 [-0.17, +0.00] | -27 [-64, +8] |
+| CVaR@k - CVaR (kappa 1) | -0.13 [-0.22, -0.04] | +8 [-42, +69] | -0.09 [-0.19, +0.00] | -11 [-40, +20] |
+| mean@k - mean (kappa 1) | +0.03 [-0.07, +0.13] | -24 [-60, +31] | -0.06 [-0.15, +0.02] | +19 [-4, +45] |
+| CVaR@k - mean (kappa 1) | -0.18 [-0.29, -0.07] | -19 [-78, +61] | -0.15 [-0.25, -0.05] | -7 [-40, +26] |
+| mean@k - det | +0.07 [-0.05, +0.19] | +17 [-45, +82] | -0.12 [-0.22, -0.02] | +75 [+18, +128] |
+| CVaR@k - det | -0.14 [-0.26, -0.02] | +22 [-35, +77] | -0.21 [-0.32, -0.10] | +48 [+6, +88] |
+
+(Minus worst-10% cost is better.) Tables: `results/spread-kappa/readout.md`; figures: `results/spread-kappa/figs/`.
+
+**Read-outs, as written.**
+- **"CVaR@k beats mean@k, or beats CVaR at kappa = 1 (mix 44%, flow 33%): the narrow spread was hiding the value of risk aversion":** no, for both heads.
+  CVaR@k is 21 points below mean@k for mix (31 vs 52, CI excludes 0) and 9 below for flow (24 vs 33). It is below CVaR at kappa = 1 too: mix 31 vs 44, flow 24 vs 33.
+- **"CVaR@k about equal to CVaR at kappa = 1 and not above mean@k: risk aversion doesn't pay on this task even with a calibrated spread":** partly. "Not above mean@k" holds.
+  "About equal" does not for mix: it dropped 13 points, -0.13 [-0.22, -0.04]. For flow the drop of 9 is under the resolution, so it is consistent with "about equal", not confirmed.
+- **So the result is outside both read-outs for mix:** widening the spread made CVaR clearly worse. It gives no support to "the narrow spread was hiding the value of risk
+  aversion".
+- **P1 note (mean@k also charges spread more):** mix mean@k is +0.03 [-0.07, +0.13] vs mean (no visible change); flow mean@k is -0.06 [-0.15, +0.02], and 12 points below det
+  (-0.12 [-0.22, -0.02]).
+
+**Verdict.** Spread-corrected CVaR does not help either head and hurts mix. Worst-10% cost shows no clear change from CVaR.
+
 ## 2026-12-02 (15:5x): Plan and predictions: spread-kappa and p015-more-pairs (written before either runs)
 
 **Who decided what, and when.** Rohan states that Rohan decided this plan at 15:47, before having seen any seed-1
