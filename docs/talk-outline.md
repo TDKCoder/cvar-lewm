@@ -133,7 +133,8 @@ Figure (exists): `results/main-s0/figs/success_vs_p.png` (ref row dashed black; 
   +0.08 (seed 0) -> +0.04 (seeds 0+1, pairs 100-199) -> +0.005 (all pairs): the early lead regressed to zero. mix mean - det +0.028 [-0.020, +0.075];
   flow mean - det -0.033 [-0.087, +0.022], worst-10% cost +21.7 [+3.6, +38.7]. H1 not supported [`results/final-p015/tables.md`].
 
-Figures (exist): `results/final-p015/figs/final_p015_cells.png` (final), `results/main-s0/figs/success_vs_p.png`, `results/main-s0/figs/forest_success.png`,
+Figures (exist): main, for the report: `results/final-p015/figs/final_forest_success.png`; `results/final-p015/figs/final_p015_cells.png` (caption on
+slide 8); `results/main-s0/figs/success_vs_p.png`, `results/main-s0/figs/forest_success.png`,
 `results/talk-figs/success_vs_p_pooled.png`, `results/talk-figs/forest_success_pooled.png`.
 
 ## 8. H2: does CVaR lower the tail for a fixed head?
@@ -148,9 +149,18 @@ Figures (exist): `results/final-p015/figs/final_p015_cells.png` (final), `result
   flow -0.05 [-0.11, +0.01], -1 [-14, +15]. At p0, CVaR lowers mix success in both seeds (pooled -0.06 [-0.10, -0.02]).
 - **Final p0.15 (200 pairs x 2 seeds):** CVaR lowers success by 5.5 points for both heads (mix -0.055 [-0.098, -0.015], flow -0.055
   [-0.095, -0.018]; CIs exclude 0), with no measurable gain in worst-10% cost (mix -9.1 [-28.0, +10.1], flow -1.6 [-10.7, +9.2]).
-- Verdict: not supported at S = 8, and no gain we can see at S = 32 (slide 10; CIs allow up to +0.10).
+  Same size on fresh pairs 300-399 alone (mix -0.055 [-0.110, +0.000], p ~ 0.06; flow -0.060 [-0.105, -0.015], p ~ 0.01): flow clears 0 there
+  on its own, mix sits on 0. Recheck note (a separate 100,000-resample bootstrap, used only for p): approximate p 0.009 (mix), 0.005 (flow), all 200 pairs;
+  both survive Holm over the five final comparisons (adjusted 0.034, 0.026), but not a correction over all 12 CVaR tests in the project
+  (x12: 0.10, 0.06). Its own CI endpoints differ slightly from the tables (e.g. flow [-0.092, -0.018]); every CI quoted elsewhere is from
+  `results/final-p015/tables.md`.
+- Verdict: Not supported: CVaR lowers success by 5.5 points for both heads at p0.15 (200 pairs x 2 seeds), with no measurable gain in
+  worst-10% cost; 32 samples didn't change that (seed 0).
 
-Figures (exist): `results/final-p015/figs/final_p015_cells.png`, `results/final-p015/figs/final_forest_worst10.png`, `results/main-s0/figs/forest_worst10.png`,
+Figures (exist): main H1/H2 figure `results/final-p015/figs/final_forest_success.png` (paired differences over the same 200 pairs).
+  Second figure `results/final-p015/figs/final_p015_cells.png`, caption: "p = 0.15, final: pairs 100-199 + 300-399, seeds 0 + 1 (400
+  episodes per cell). Per-cell 95% CIs. Comparisons are paired over the same 200 pairs and are much tighter; see the paired-difference plot."
+Also: `results/final-p015/figs/final_forest_worst10.png`, `results/main-s0/figs/forest_worst10.png`,
 `results/talk-figs/forest_worst10_pooled.png`.
 
 ## 9. H3: does the predicted spread track the real spread?
@@ -225,8 +235,9 @@ Figure: none (or a 3-row summary table).
 - Two training seeds at p0.15 and p0 (p0.05: seed 0 only), one eval seed each; 100 pairs per cell, so differences under
   ~8-10 points are not detectable (final p0.15: 200 pairs, about +-5). One training run per seed: the CIs do not include training-run
   variation.
-- Many comparisons (12 CVaR − mean tests alone), with no correction: single significant cells are weak
-  evidence.
+- Many comparisons (12 CVaR − mean tests alone), mostly uncorrected. The final H2 result is the exception: both heads, the same
+  size on fresh pairs 300-399 (clearing 0 there for flow; mix sits on 0), and it survives Holm over the five final comparisons. Other single
+  significant cells remain weak evidence.
 - One environment (PushT), one kick type, physics randomization off. TwoRoom and drag/mass cut for
   budget.
 - H3 is open-loop on fixed plans; its CIs ignore the model's own sampling noise (moves Spearman by ≤ 0.06).

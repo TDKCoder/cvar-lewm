@@ -182,8 +182,15 @@ Final verdict at p0.15:
   (seeds 0+1, pairs 100-199) -> **+0.005 [-0.048, +0.060]** (seeds 0+1, all 200 pairs). The early lead regressed to zero.
 - **H1:** not supported. Neither stochastic head beats det; flow's worst-10% cost is higher than det's (+21.7 [+3.6, +38.7]).
 - **H2:** not supported. CVaR lowers success by 5.5 points for both heads (CIs exclude 0), with no measurable gain in worst-10% cost.
+  Same size on fresh pairs 300-399 alone (mix -0.055 [-0.110, +0.000], p ~ 0.06; flow -0.060 [-0.105, -0.015], p ~ 0.01): flow clears 0 there
+  on its own, mix sits on 0. Recheck note (a separate 100,000-resample bootstrap, used only for p): approximate p 0.009 (mix), 0.005 (flow), all 200 pairs;
+  both survive Holm over the five final comparisons (adjusted 0.034, 0.026), but not a correction over all 12 CVaR tests in the project
+  (x12: 0.10, 0.06). Its own CI endpoints differ slightly from the tables (e.g. flow [-0.092, -0.018]); every CI quoted elsewhere is from
+  `results/final-p015/tables.md`.
 - **Caveat:** each seed's heads were trained once, so the CIs cover pairs and episodes but not training-run variation.
-- Figure: `results/final-p015/figs/final_p015_cells.png`.
+- Figures: main H1/H2 figure `results/final-p015/figs/final_forest_success.png` (paired differences over the same 200 pairs).
+  Second figure `results/final-p015/figs/final_p015_cells.png`, caption: "p = 0.15, final: pairs 100-199 + 300-399, seeds 0 + 1 (400
+  episodes per cell). Per-cell 95% CIs. Comparisons are paired over the same 200 pairs and are much tighter; see the paired-difference plot."
 
 ## Caveats to state on the slide
 

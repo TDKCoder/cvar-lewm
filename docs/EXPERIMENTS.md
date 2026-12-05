@@ -41,9 +41,16 @@ Pairs 300-399 alone: mix mean+std - det -0.030 [-0.095, +0.030]; mix mean - det 
 - **H1, mix:** no advantage over det. mix mean+std is +0.5 points [-4.8, +6.0]; mix mean +2.8 [-2.0, +7.5].
 - **H1, flow:** no advantage. Success -3.3 [-8.7, +2.2], and its worst-10% cost is higher than det's (+21.7 [+3.6, +38.7]).
 - **H2:** not supported. CVaR lowers success by 5.5 points for both heads (CIs exclude 0), with no measurable gain in worst-10% cost.
+  Same size on fresh pairs 300-399 alone (mix -0.055 [-0.110, +0.000], p ~ 0.06; flow -0.060 [-0.105, -0.015], p ~ 0.01): flow clears 0 there
+  on its own, mix sits on 0. Recheck note (a separate 100,000-resample bootstrap, used only for p): approximate p 0.009 (mix), 0.005 (flow), all 200 pairs;
+  both survive Holm over the five final comparisons (adjusted 0.034, 0.026), but not a correction over all 12 CVaR tests in the project
+  (x12: 0.10, 0.06). Its own CI endpoints differ slightly from the tables (e.g. flow [-0.092, -0.018]); every CI quoted elsewhere is from
+  `results/final-p015/tables.md`.
 - With 200 pairs the paired CI is about +-0.05, so gaps of about 0.06 or more can show; none of the H1 gaps is that large.
 - **Caveat:** each seed's heads were trained once, so the CIs cover pairs and episodes but not training-run variation.
-- Figure: `results/final-p015/figs/final_p015_cells.png` (success and worst-10% cost, all 7 cells, det dashed).
+- Figures: main H1/H2 figure `results/final-p015/figs/final_forest_success.png` (paired differences over the same 200 pairs).
+  Second figure `results/final-p015/figs/final_p015_cells.png`, caption: "p = 0.15, final: pairs 100-199 + 300-399, seeds 0 + 1 (400
+  episodes per cell). Per-cell 95% CIs. Comparisons are paired over the same 200 pairs and are much tighter; see the paired-difference plot."
 
 ## 2026-12-02: Spread-corrected planning (spread-kappa, job A), compared with the predictions
 

@@ -98,7 +98,7 @@ def fig_final(out="results/final-p015/figs/final_p015_cells"):
         ax.set_xticklabels(["det"] + [f"{h}\n{s.replace('cvar0.25', 'CVaR')}" for h, s in order[1:]], fontsize=8.5)
         ax.set_ylabel(lab, fontsize=9, color=mg.INK2); mg._style(ax)
     axs[0].legend(frameon=False, fontsize=8, loc="upper right")
-    fig.suptitle("p = 0.15, final: pairs 100-199 + 300-399, seeds 0 + 1 (400 episodes per cell; 95% pair-bootstrap CI)", fontsize=10.5, color=mg.INK)
+    # no title: the caption (docs) carries it
     fig.tight_layout()
     for e in ("png", "pdf"):
         fig.savefig(f"{out}.{e}", dpi=200, bbox_inches="tight", facecolor="white")
