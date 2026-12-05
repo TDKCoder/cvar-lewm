@@ -76,5 +76,36 @@ def main():
     return int(bool(bad))
 
 
+
+
+def fig_final(out="results/final-p015/figs/final_p015_cells"):
+    """Two panels, 7 cells at p0.15 (200 pairs x 2 seeds, 95% pair-bootstrap CI): success and worst-10% cost; det's value as a dashed line."""
+    old = pd.concat([mg.load(["runs/main-s0/grid"], [0]), mg.load(["runs/main-s1/grid"], [1])], ignore_index=True)
+    new = mg.load(["runs/p015-more-pairs/grid"], [0, 1])
+    df = pd.concat([old[old.p == 0.15], new], ignore_index=True)
+    c = mg.cell_stats(df)
+    order = [("det", "mean")] + [(h, s) for h in ("mix", "flow") for s in ("mean", "mean+std", "cvar0.25")]
+    fig, axs = plt.subplots(1, 2, figsize=(10, 4.2))
+    for ax, (m, lab) in zip(axs, (("success", "success rate"), ("worst10", "worst-10% final cost (lower is better)"))):
+        det = c[(c["head"] == "det")].iloc[0]
+        ax.axhline(det[m], color=mg.HEAD_STYLE["det"]["color"], ls="--", lw=1.3, zorder=0, label="det (mean)")
+        for i, (h, s) in enumerate(order):
+            r = c[(c["head"] == h) & (c.score == s)].iloc[0]
+            st = mg.HEAD_STYLE[h]
+            ax.errorbar(i, r[m], yerr=[[r[m] - r[f"{m}_lo"]], [r[f"{m}_hi"] - r[m]]], color=st["color"], marker=st["marker"], ms=8,
+                        capsize=3, elinewidth=1.5, mec="white", mew=1)
+        ax.set_xticks(range(len(order)))
+        ax.set_xticklabels(["det"] + [f"{h}\n{s.replace('cvar0.25', 'CVaR')}" for h, s in order[1:]], fontsize=8.5)
+        ax.set_ylabel(lab, fontsize=9, color=mg.INK2); mg._style(ax)
+    axs[0].legend(frameon=False, fontsize=8, loc="upper right")
+    fig.suptitle("p = 0.15, final: pairs 100-199 + 300-399, seeds 0 + 1 (400 episodes per cell; 95% pair-bootstrap CI)", fontsize=10.5, color=mg.INK)
+    fig.tight_layout()
+    for e in ("png", "pdf"):
+        fig.savefig(f"{out}.{e}", dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    rc = main()
+    fig_final()
+    raise SystemExit(rc)

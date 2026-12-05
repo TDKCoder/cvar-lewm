@@ -36,10 +36,14 @@ numbers and the pre-registered seeds 0+1 number (+0.04 [-0.04, +0.12]) stay as r
 Pairs 300-399 alone: mix mean+std - det -0.030 [-0.095, +0.030]; mix mean - det +0.015 [-0.050, +0.080]; flow mean - det -0.025 [-0.105, +0.055].
 
 **Verdicts at p0.15 (final).**
-- **H1, mix:** no advantage over det. mix mean+std is +0.5 points [-4.8, +6.0]; mix mean +2.8 [-2.0, +7.5]. The seed-0 lead (+8) did not hold up.
+- **The pre-registered comparison, mix mean+std - det, over time:** +0.08 [-0.03, +0.19] (seed 0, pairs 100-199) -> +0.04 [-0.04, +0.12]
+  (seeds 0+1, pairs 100-199) -> **+0.005 [-0.048, +0.060]** (seeds 0+1, all 200 pairs). The early lead regressed to zero.
+- **H1, mix:** no advantage over det. mix mean+std is +0.5 points [-4.8, +6.0]; mix mean +2.8 [-2.0, +7.5].
 - **H1, flow:** no advantage. Success -3.3 [-8.7, +2.2], and its worst-10% cost is higher than det's (+21.7 [+3.6, +38.7]).
-- **H2:** not supported. CVaR lowers success for both heads by about 5.5 points (CIs exclude 0) and does not lower the worst-10% cost (CIs include 0).
+- **H2:** not supported. CVaR lowers success by 5.5 points for both heads (CIs exclude 0), with no measurable gain in worst-10% cost.
 - With 200 pairs the paired CI is about +-0.05, so gaps of about 0.06 or more can show; none of the H1 gaps is that large.
+- **Caveat:** each seed's heads were trained once, so the CIs cover pairs and episodes but not training-run variation.
+- Figure: `results/final-p015/figs/final_p015_cells.png` (success and worst-10% cost, all 7 cells, det dashed).
 
 ## 2026-12-02: Spread-corrected planning (spread-kappa, job A), compared with the predictions
 

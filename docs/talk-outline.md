@@ -129,7 +129,11 @@ Figure (exists): `results/main-s0/figs/success_vs_p.png` (ref row dashed black; 
   [`results/main-s1/tables/tables.md`].
 - Verdict: not supported for flow; inconclusive for mix. The sign is the same in both seeds, but the interval includes 0.
 
-Figures (exist): `results/main-s0/figs/success_vs_p.png`, `results/main-s0/figs/forest_success.png`,
+- **Final p0.15, for the report (pairs 100-199 + 300-399, seeds 0+1, 200 pairs x 2):** mix mean+std - det +0.005 [-0.048, +0.060]; it went
+  +0.08 (seed 0) -> +0.04 (seeds 0+1, pairs 100-199) -> +0.005 (all pairs): the early lead regressed to zero. mix mean - det +0.028 [-0.020, +0.075];
+  flow mean - det -0.033 [-0.087, +0.022], worst-10% cost +21.7 [+3.6, +38.7]. H1 not supported [`results/final-p015/tables.md`].
+
+Figures (exist): `results/final-p015/figs/final_p015_cells.png` (final), `results/main-s0/figs/success_vs_p.png`, `results/main-s0/figs/forest_success.png`,
 `results/talk-figs/success_vs_p_pooled.png`, `results/talk-figs/forest_success_pooled.png`.
 
 ## 8. H2: does CVaR lower the tail for a fixed head?
@@ -142,9 +146,12 @@ Figures (exist): `results/main-s0/figs/success_vs_p.png`, `results/main-s0/figs/
   −27.5 [−108.3, +55.7] [`results/main-s0/tables/tables.md`].
 - **Pooled (seeds 0+1), NOT pre-registered:** CVaR - mean at p0.15: mix success -0.06 [-0.12, +0.01], worst-10% cost -13 [-52, +35];
   flow -0.05 [-0.11, +0.01], -1 [-14, +15]. At p0, CVaR lowers mix success in both seeds (pooled -0.06 [-0.10, -0.02]).
+- **Final p0.15 (200 pairs x 2 seeds):** CVaR lowers success by 5.5 points for both heads (mix -0.055 [-0.098, -0.015], flow -0.055
+  [-0.095, -0.018]; CIs exclude 0), with no measurable gain in worst-10% cost (mix -9.1 [-28.0, +10.1], flow -1.6 [-10.7, +9.2]).
 - Verdict: not supported at S = 8, and no gain we can see at S = 32 (slide 10; CIs allow up to +0.10).
 
-Figures (exist): `results/main-s0/figs/forest_worst10.png`, `results/talk-figs/forest_worst10_pooled.png`.
+Figures (exist): `results/final-p015/figs/final_p015_cells.png`, `results/final-p015/figs/final_forest_worst10.png`, `results/main-s0/figs/forest_worst10.png`,
+`results/talk-figs/forest_worst10_pooled.png`.
 
 ## 9. H3: does the predicted spread track the real spread?
 
@@ -216,7 +223,8 @@ Figure: none (or a 3-row summary table).
 ## 12. Limitations
 
 - Two training seeds at p0.15 and p0 (p0.05: seed 0 only), one eval seed each; 100 pairs per cell, so differences under
-  ~8-10 points are not detectable. Pooling does not add training-run variation to the CIs.
+  ~8-10 points are not detectable (final p0.15: 200 pairs, about +-5). One training run per seed: the CIs do not include training-run
+  variation.
 - Many comparisons (12 CVaR − mean tests alone), with no correction: single significant cells are weak
   evidence.
 - One environment (PushT), one kick type, physics randomization off. TwoRoom and drag/mass cut for

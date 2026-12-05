@@ -177,12 +177,18 @@ mix mean 47.0, mix mean+std 44.8, mix CVaR 41.5, flow mean 41.0, flow CVaR 35.5.
 | mix CVaR - mean | -0.055 [-0.098, -0.015] | -9.1 [-28.0, +10.1] |
 | flow CVaR - mean | -0.055 [-0.095, -0.018] | -1.6 [-10.7, +9.2] |
 
-Final verdict at p0.15: neither stochastic head beats det (H1 not supported), and CVaR lowers success by about 5.5 points without lowering
-the worst-10% cost (H2 not supported).
+Final verdict at p0.15:
+- **The pre-registered comparison, mix mean+std - det, over time:** +0.08 [-0.03, +0.19] (seed 0, pairs 100-199) -> +0.04 [-0.04, +0.12]
+  (seeds 0+1, pairs 100-199) -> **+0.005 [-0.048, +0.060]** (seeds 0+1, all 200 pairs). The early lead regressed to zero.
+- **H1:** not supported. Neither stochastic head beats det; flow's worst-10% cost is higher than det's (+21.7 [+3.6, +38.7]).
+- **H2:** not supported. CVaR lowers success by 5.5 points for both heads (CIs exclude 0), with no measurable gain in worst-10% cost.
+- **Caveat:** each seed's heads were trained once, so the CIs cover pairs and episodes but not training-run variation.
+- Figure: `results/final-p015/figs/final_p015_cells.png`.
 
 ## Caveats to state on the slide
 
-- Two training seeds (p0.15 and p0; p0.05 seed 0 only), one eval seed per training seed; 100 pairs per cell.
+- Two training seeds (p0.15 and p0; p0.05 seed 0 only), one eval seed per training seed; 100 pairs per cell (final p0.15: 200 pairs).
+- One training run per seed: CIs do not include training-run variation.
 - det is fine-tuned on kicked data; the pretrained row is a separate baseline.
 - Kick exposure: realized full-kick rates per cell are in `kick_check.md`; heads compared only where
   the CIs overlap (spec section 5).
