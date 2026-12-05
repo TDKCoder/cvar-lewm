@@ -1,0 +1,22 @@
+scope,kind,p,A,B,n_pairs,d_success,d_success_lo,d_success_hi,d_cost,d_cost_lo,d_cost_hi,d_worst10,d_worst10_lo,d_worst10_hi
+"all pairs (100-199 + 300-399), seeds 0+1",PRE-REGISTERED (seeds 0+1 number),0.15,mix mean+std,det mean,200,0.005,-0.0475,0.06,-5.23383,-15.1668,4.78347,4.60383,-16.5474,25.1631
+"all pairs (100-199 + 300-399), seeds 0+1",H1,0.15,mix mean,det mean,200,0.0275,-0.02,0.075,-9.67662,-19.7107,0.215919,8.32523,-17.135,31.5178
+"all pairs (100-199 + 300-399), seeds 0+1",H1,0.15,flow mean,det mean,200,-0.0325,-0.0875,0.0225,12.8502,2.64349,23.2797,21.7114,3.60595,38.7036
+"all pairs (100-199 + 300-399), seeds 0+1","H1, best score after the fact",0.15,mix mean,det mean,200,0.0275,-0.02,0.075,-9.67662,-19.7107,0.215919,8.32523,-17.135,31.5178
+"all pairs (100-199 + 300-399), seeds 0+1","H1, best score after the fact",0.15,flow mean,det mean,200,-0.0325,-0.0875,0.0225,12.8502,2.64349,23.2797,21.7114,3.60595,38.7036
+"all pairs (100-199 + 300-399), seeds 0+1",H2,0.15,mix cvar0.25,mix mean,200,-0.055,-0.0975,-0.015,8.2425,0.182603,16.5606,-9.10988,-27.9658,10.0806
+"all pairs (100-199 + 300-399), seeds 0+1",H2,0.15,flow cvar0.25,flow mean,200,-0.055,-0.095,-0.0175,3.90952,-2.36953,10.2853,-1.5914,-10.6598,9.17167
+"pairs 300-399 only, seeds 0+1",PRE-REGISTERED (seeds 0+1 number),0.15,mix mean+std,det mean,100,-0.03,-0.095,0.03,-3.33532,-17.8805,11.4972,0.0904068,-24.6802,23.3541
+"pairs 300-399 only, seeds 0+1",H1,0.15,mix mean,det mean,100,0.015,-0.05,0.08,-8.01574,-21.3014,5.51521,6.17679,-13.7071,21.6365
+"pairs 300-399 only, seeds 0+1",H1,0.15,flow mean,det mean,100,-0.025,-0.105125,0.055,9.08524,-5.48753,24.0986,15.2259,-6.04475,34.1125
+"pairs 300-399 only, seeds 0+1","H1, best score after the fact",0.15,mix mean,det mean,100,0.015,-0.05,0.08,-8.01574,-21.3014,5.51521,6.17679,-13.7071,21.6365
+"pairs 300-399 only, seeds 0+1","H1, best score after the fact",0.15,flow mean,det mean,100,-0.025,-0.105125,0.055,9.08524,-5.48753,24.0986,15.2259,-6.04475,34.1125
+"pairs 300-399 only, seeds 0+1",H2,0.15,mix cvar0.25,mix mean,100,-0.055,-0.11,0,8.66365,-0.337089,18.3165,-8.93581,-21.8692,7.65865
+"pairs 300-399 only, seeds 0+1",H2,0.15,flow cvar0.25,flow mean,100,-0.06,-0.105,-0.015,3.24253,-5.16441,11.5856,-1.70134,-15.1473,13.9153
+"pairs 100-199 only, seeds 0+1 (as reported before)",PRE-REGISTERED (seeds 0+1 number),0.15,mix mean+std,det mean,100,0.04,-0.045,0.125,-7.13235,-20.3809,6.36197,14.4595,-23.5184,53.2006
+"pairs 100-199 only, seeds 0+1 (as reported before)",H1,0.15,mix mean,det mean,100,0.04,-0.03,0.11,-11.3375,-26.7958,3.14592,17.5589,-41.2166,63.5073
+"pairs 100-199 only, seeds 0+1 (as reported before)",H1,0.15,flow mean,det mean,100,-0.04,-0.115,0.035,16.6152,2.21697,31.4437,35.4602,1.52501,65.7278
+"pairs 100-199 only, seeds 0+1 (as reported before)","H1, best score after the fact",0.15,mix mean,det mean,100,0.04,-0.03,0.11,-11.3375,-26.7958,3.14592,17.5589,-41.2166,63.5073
+"pairs 100-199 only, seeds 0+1 (as reported before)","H1, best score after the fact",0.15,flow mean,det mean,100,-0.04,-0.115,0.035,16.6152,2.21697,31.4437,35.4602,1.52501,65.7278
+"pairs 100-199 only, seeds 0+1 (as reported before)",H2,0.15,mix cvar0.25,mix mean,100,-0.055,-0.12,0.005,7.82136,-5.23397,21.9056,-12.6116,-52.3537,34.7835
+"pairs 100-199 only, seeds 0+1 (as reported before)",H2,0.15,flow cvar0.25,flow mean,100,-0.05,-0.11,0.01,4.5765,-4.58003,14.4782,-0.712686,-14.1522,14.7371

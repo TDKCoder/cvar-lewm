@@ -164,6 +164,22 @@ doubling it (20 to 40 epochs) did not widen the spread (p0.15, paired: -0.035 [-
 H3 on seed 1 heads: spread ratio mix 0.63 (seed 0: 0.61), flow 0.45 (0.43); coverage mix 0.436, flow 0.350. Both seeds predict about
 half the true spread. Tables: `results/main-s1/tables/tables.md`, `results/h3/seed1/h3_by_seed.md` (EXPERIMENTS 2026-12-02).
 
+## Final p0.15 numbers (200 pairs x 2 seeds; plan: reported whatever they show)
+
+Pairs 100-199 and 300-399, seeds 0 and 1, 400 episodes per cell (`results/final-p015/tables.md`, EXPERIMENTS 2026-12-05). Success: det 44.2,
+mix mean 47.0, mix mean+std 44.8, mix CVaR 41.5, flow mean 41.0, flow CVaR 35.5.
+
+| A - B | change in success [CI] | change in worst-10% cost [CI] |
+|---|---|---|
+| mix mean+std - det (pre-registered) | +0.005 [-0.048, +0.060] | +4.6 [-16.5, +25.2] |
+| mix mean - det | +0.028 [-0.020, +0.075] | +8.3 [-17.1, +31.5] |
+| flow mean - det | -0.033 [-0.087, +0.022] | +21.7 [+3.6, +38.7] |
+| mix CVaR - mean | -0.055 [-0.098, -0.015] | -9.1 [-28.0, +10.1] |
+| flow CVaR - mean | -0.055 [-0.095, -0.018] | -1.6 [-10.7, +9.2] |
+
+Final verdict at p0.15: neither stochastic head beats det (H1 not supported), and CVaR lowers success by about 5.5 points without lowering
+the worst-10% cost (H2 not supported).
+
 ## Caveats to state on the slide
 
 - Two training seeds (p0.15 and p0; p0.05 seed 0 only), one eval seed per training seed; 100 pairs per cell.

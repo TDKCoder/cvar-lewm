@@ -4,6 +4,43 @@ Newest entry on top. One entry per experiment (a group of runs answering one que
 Template: `.claude/skills/report-results/templates/experiment-entry.md`.
 
 <!-- entries below -->
+## 2026-12-05: Final p0.15 numbers: pairs 100-199 + 300-399, seeds 0+1 (p015-more-pairs, job B)
+
+**What ran.** Job B: 1,400 episodes at p0.15 on fresh pairs 300-399 (det mean; mix and flow x {mean, mean+std, CVaR_0.25}), seed-0 and seed-1 weights
+(the same files main-s0 / main-s1 evaluated). Submitted 2026-12-03 16:15 at peak; ran 16:17-19:50, `done; failed phases: none`; pulled 2026-12-05.
+**Checks:** VERIFY PASS on job B (by seed: 14 cells; pooled: 7 cells) and on all three runs together (21 cells, 4,900 episodes). Every paired number
+below was recomputed by separate code: PASS. Kick rates overlap across cells (0.121-0.126 per step).
+
+**As planned (fac1fc3): the final p0.15 numbers pool all pairs and both seeds and are reported whatever they show.** Each cell: 200 pairs x 2 seeds = 400
+episodes; 95% CI = bootstrap over the 200 pairs. One training run per seed, so the CI does not include training-run variation. The earlier pairs-100-199
+numbers and the pre-registered seeds 0+1 number (+0.04 [-0.04, +0.12]) stay as reported. Tables: `results/final-p015/tables.md`.
+
+| head | score | success % [CI] | worst-10% cost [CI] |
+|---|---|---|---|
+| det | mean | 44.2 [38.8, 49.8] | 376.1 [351.5, 398.6] |
+| mix | mean | 47.0 [41.5, 52.5] | 384.5 [359.2, 407.1] |
+| mix | mean+std | 44.8 [39.5, 50.2] | 380.7 [357.5, 400.7] |
+| mix | CVaR_0.25 | 41.5 [36.2, 47.0] | 375.3 [354.0, 394.5] |
+| flow | mean | 41.0 [36.0, 46.0] | 397.8 [374.6, 415.2] |
+| flow | mean+std | 37.2 [32.2, 42.2] | 394.1 [373.1, 413.6] |
+| flow | CVaR_0.25 | 35.5 [30.5, 40.8] | 396.3 [373.1, 417.5] |
+
+| A - B (200 pairs, seeds 0+1) | change in success [CI] | change in worst-10% cost [CI] |
+|---|---|---|
+| **mix mean+std - det** (the pre-registered comparison) | **+0.005 [-0.048, +0.060]** | +4.6 [-16.5, +25.2] |
+| mix mean - det (also mix's best score) | +0.028 [-0.020, +0.075] | +8.3 [-17.1, +31.5] |
+| flow mean - det (also flow's best score) | -0.033 [-0.087, +0.022] | +21.7 [+3.6, +38.7] |
+| mix CVaR - mean | -0.055 [-0.098, -0.015] | -9.1 [-28.0, +10.1] |
+| flow CVaR - mean | -0.055 [-0.095, -0.018] | -1.6 [-10.7, +9.2] |
+
+Pairs 300-399 alone: mix mean+std - det -0.030 [-0.095, +0.030]; mix mean - det +0.015 [-0.050, +0.080]; flow mean - det -0.025 [-0.105, +0.055].
+
+**Verdicts at p0.15 (final).**
+- **H1, mix:** no advantage over det. mix mean+std is +0.5 points [-4.8, +6.0]; mix mean +2.8 [-2.0, +7.5]. The seed-0 lead (+8) did not hold up.
+- **H1, flow:** no advantage. Success -3.3 [-8.7, +2.2], and its worst-10% cost is higher than det's (+21.7 [+3.6, +38.7]).
+- **H2:** not supported. CVaR lowers success for both heads by about 5.5 points (CIs exclude 0) and does not lower the worst-10% cost (CIs include 0).
+- With 200 pairs the paired CI is about +-0.05, so gaps of about 0.06 or more can show; none of the H1 gaps is that large.
+
 ## 2026-12-02: Spread-corrected planning (spread-kappa, job A), compared with the predictions
 
 **What ran.** 400 episodes at p0.15, seed-0 weights, pairs 100-199, S = 8; 16:23-17:38, `done; failed phases: none`. `VERIFY: PASS`. Every paired

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-05T15:22:42-0800",
+  "args": {
+    "patterns": [
+      "runs/main-s0/grid",
+      "runs/main-s1/grid",
+      "runs/p015-more-pairs/grid"
+    ],
+    "out": "results/final-p015/aggregate",
+    "by_seed": false,
+    "seeds": "0,1",
+    "diff": [],
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "ci_method": "percentile bootstrap over eval pairs (pair_set, pair); per-cell stream default_rng([seed, crc32(cell key)])",
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/main-s0/grid/episodes.jsonl",
+      "episodes": 2100,
+      "sha256": "31f09cecb908ff2ad918d9e0a3c168420c8ba733d6dcea78d6a22712aaed86b4"
+    },
+    {
+      "path": "runs/main-s1/grid/episodes.jsonl",
+      "episodes": 1400,
+      "sha256": "e963c05d37a371d349a5798380e7833bbcc35a47cebc1bd9ac139a181956a931"
+    },
+    {
+      "path": "runs/p015-more-pairs/grid/episodes.jsonl",
+      "episodes": 1400,
+      "sha256": "4ac11aa2cd7a80c43d49ada63f78e2d08ea3eec49ff31f62e37d720a0fddaaf0"
+    }
+  ],
+  "episodes_loaded": 4900,
+  "total_episodes": 4900,
+  "cells": 21,
+  "diffs": 0
+}

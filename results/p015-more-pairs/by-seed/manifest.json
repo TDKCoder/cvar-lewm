@@ -1,0 +1,28 @@
+{
+  "created": "2026-12-05T15:22:11-0800",
+  "args": {
+    "patterns": [
+      "runs/p015-more-pairs/grid"
+    ],
+    "out": "results/p015-more-pairs/by-seed",
+    "by_seed": true,
+    "seeds": "0,1",
+    "diff": [],
+    "n_boot": 10000,
+    "seed": 0,
+    "tail": 0.1
+  },
+  "ci_method": "percentile bootstrap over eval pairs (pair_set, pair); per-cell stream default_rng([seed, crc32(cell key)])",
+  "numpy": "2.5.4",
+  "inputs": [
+    {
+      "path": "runs/p015-more-pairs/grid/episodes.jsonl",
+      "episodes": 1400,
+      "sha256": "4ac11aa2cd7a80c43d49ada63f78e2d08ea3eec49ff31f62e37d720a0fddaaf0"
+    }
+  ],
+  "episodes_loaded": 1400,
+  "total_episodes": 1400,
+  "cells": 14,
+  "diffs": 0
+}
