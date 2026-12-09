@@ -8,7 +8,7 @@ heads were trained once, so intervals do not include training-run variation. Col
 is the pre-registered comparison, mix mean+std − det, +0.005 [−0.048, +0.060]. Bottom: CVaR_0.25 − mean within each head (H2):
 −0.055 for both heads, intervals excluding 0. Source: `results/final-p015/diffs.csv` (rows "all pairs").
 
-**final_p015_cells.pdf.** p = 0.15, final: pairs 100–199 + 300–399, seeds 0 + 1 (400 episodes per cell). (a) Success rate and (b)
+**final_p015_cells.pdf.** p = 0.15, final: pairs 100–199 + 300–399, seeds 0 + 1 (400 episodes per cell). Left: success rate; right:
 worst-10% final latent cost (lower is better) for all 7 cells; dashed line: det. Per-cell 95% CIs. Comparisons are paired over the same
 200 pairs and are much tighter; see the paired-difference plot. Source: `results/final-p015/cells_all_pairs.csv`.
 
@@ -27,7 +27,7 @@ much without them, in both seeds. Source: `results/h3/seed1/h3_by_seed.csv`.
 
 **kappa_cells.pdf.** Spread-corrected planning at p = 0.15 (seed 0, pairs 100–199, S = 8, 100 episodes per cell): predicted samples are
 pushed away from their mean by kappa after every rollout step (mix 1.15, flow 1.3, chosen so the predicted spread matches the truth on the
-62 H3 items; fitted and measured on the same items). @k cells next to the kappa = 1 cells. (a) Success; (b) worst-10% final cost. With the
+62 H3 items; fitted and measured on the same items). @k cells next to the kappa = 1 cells. Left: success; right: worst-10% final cost. With the
 spread corrected, CVaR's success fell further (mix 31% vs 44%). Source: `results/spread-kappa/cells.csv`.
 
 **success_vs_p_pooled.pdf.** Success against kick probability p (0 and 0.15), seeds 0 + 1 pooled, pairs 100–199 (200 episodes per point),
